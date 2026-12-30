@@ -175,7 +175,7 @@
       tone(790,1580,.24);
       burst(pos,"#fff28a",17,44);
       updateStars();
-      if(world.collected===3)notify("星门已开启！");
+      if(world.collected===3)notify(world.gateVisible?"星门已开启！":"已集齐三颗星，等终点岛出现！");
     } else if(type==="die"){
       clearInput();
       $("notice").textContent="";
@@ -387,7 +387,7 @@
       }
       if(toast>0 && (toast-=dt)<=0)$("notice").textContent="";
       if(statusTime>0 && (statusTime-=dt)<=0)$("mode").textContent=modeName();
-      if(world.started && world.collected<3 && Math.abs(world.p.x-world.goal.x)<13 &&
+      if(world.started && world.gateVisible && world.collected<3 && Math.abs(world.p.x-world.goal.x)<13 &&
         Math.abs(world.p.y-world.goal.y)<18 && toast<=0)notify("还差 "+(3-world.collected)+" 颗星星");
       if(timer.textContent!==clock(world.time))timer.textContent=clock(world.time);
       for(const a of particles){

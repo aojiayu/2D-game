@@ -50,9 +50,11 @@
   // On a return route the turning point is the centre of the far-right island.
   const hardLevels = [
     {
-      hint:"沿山谷向右探索，集齐三颗星",
-      land:[...levels[0].land.slice(0,4),[396,130,68],[496,171,55],[583,137,55],
+      hint:"第 2 座岛和终点岛出现 5 秒，消失 5 秒",
+      land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,4]],[302,160,56,[0,19,4.8]],
+        [396,130,68],[496,171,55],[583,137,55],
         [666,98,48],[737,145,46],[790,119,74]],
+      blink:{islands:[1,9],seconds:5}, spikes:[[9,13,8]],
       stars:[[2,30],[5,27],[7,24]]
     },
     {
@@ -139,7 +141,7 @@
     }
     hazards() {
       this.fire = (this.level.fire || []).map(([x,y,dx,dy,s]) => moving([x,y,0,[dx,dy,s]],this.time));
-      this.spikes = (this.level.spikes || []).map(([i,dx,w]) => {
+      this.spikes = (this.level.spikes || []).filter(([i])=>!this.platforms[i].hidden).map(([i,dx,w]) => {
         const a = this.platforms[i];
         return {x:a.x+dx,y:a.y,w};
       });
@@ -179,6 +181,9 @@
       if (this.mode === "hard") return this.failed ? 0 : 1;
       return MAX_REVIVES - this.deaths;
     }
+    get gateVisible() {
+      return !this.platforms.at(-1).hidden;
+    }
     die() {
       if (this.mode === "hard" || !this.hearts) {
         this.failed = true;
@@ -195,8 +200,16 @@
       if (!this.started) return;
       this.time += STEP;
       const p = this.p;
+      const blink=this.level.blink;
+      // Use whole simulation ticks so both transitions occur on the exact frame.
+      const phase=blink ? Math.round(this.time/STEP) % (2*blink.seconds/STEP) * STEP : 0;
       this.platforms = this.level.land.map((row,i) => {
         const next = moving(row,this.time);
+        if(blink?.islands.includes(i)){
+          next.hidden=phase>=blink.seconds;
+          next.fading=phase>=blink.seconds-.75 && !next.hidden;
+          if(next.hidden && p.ground===i)p.ground=-1;
+        }
         if (p.ground === i) {
           p.x += next.x-this.platforms[i].x;
           p.y = next.y;
@@ -235,6 +248,7 @@
       // One-way surfaces let the player jump up through a floating island.
       if (p.vy >= 0) {
         for (const [i,a] of this.platforms.entries()) {
+          if(a.hidden)continue;
           if (p.x+4>a.x && p.x-4<a.x+a.w && prev<=a.y+.6 && p.y>=a.y) {
             if (p.vy>75) this.event("land",p);
             p.y = a.y;
@@ -262,7 +276,7 @@
           this.event("star",star);
         }
       }
-      if (this.collected===this.stars.length && Math.abs(this.goal.x-p.x)<12 && Math.abs(this.goal.y-p.y)<24) {
+      if (this.gateVisible && this.collected===this.stars.length && Math.abs(this.goal.x-p.x)<12 && Math.abs(this.goal.y-p.y)<24) {
         this.won = true;
         this.event("win",p);
       }

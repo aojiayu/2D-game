@@ -15,7 +15,7 @@ const routes = [
 ];
 
 const longRoutes = [
-  [[43,1,1],[91,1,1],[43,1,1],[89,1,1],[2,0,0],[104,1,1],[43,1,1],[88,1,1],[127,1,1],[43,1,1],[82,1,1],[3,0,0],[43,1,1],[60,1,1],[21,0,0],[92,1,1],[22,0,0],[76,1,1]],
+  [[43,1,1],[91,1,1],[43,1,1],[89,1,1],[2,0,0],[104,1,1],[43,1,1],[88,1,1],[130,1,1],[43,1,1],[82,1,1],[3,0,0],[43,1,1],[60,1,1],[21,0,0],[92,1,1],[22,0,0],[250,0,0],[43,1,1],[39,1,1],[65,0,0]],
   [[59,1,1],[112,1,1],[68,1,1],[88,1,1],[67,1,1],[111,1,1],[43,1,1],[88,1,1],[43,1,1],[74,1,1],[16,0,0],[108,1,1],[9,0,0],[84,1,1],[43,1,1],[63,1,1]],
   [[43,1,1],[77,1,1],[2,0,0],[43,1,1],[55,1,1],[25,0,0],[89,1,1],[24,0,0],[43,1,1],[49,1,1],[29,0,0],[43,1,1],[73,1,1],[11,0,0],[86,1,1],[28,0,0],[68,1,1],[46,0,0],[43,1,1],[70,1,1],[10,0,0],[43,1,1],[52,1,1],[27,0,0],[78,1,1],[31,0,0],[43,1,1],[39,1,1]],
   [[68,1,1],[87,1,1],[100,1,1],[43,1,1],[83,1,1],[18,0,0],[43,1,1],[78,1,1],[24,0,0],[109,1,1],[71,1,1],[59,1,1],[91,1,1],[109,1,1],[12,0,0],[43,1,1],[61,1,1],[3,0,0]],
@@ -57,6 +57,70 @@ for (const [index,level] of levels.entries()) {
   });
 }
 
+test("复杂第一关的第二座岛、终点岛和门前单刺同步显示五秒、消失五秒",()=>{
+  const w=new World(0,undefined,null,"hard");
+  assert.equal(w.gateVisible,true);
+  assert.equal(w.spikes.length,1);
+  assert.equal(w.spikes[0].w,8);
+  assert.ok(w.spikes[0].x>=w.platforms.at(-1).x && w.spikes[0].x+8<w.goal.x);
+  w.started=true;
+  const half=Math.round(5/STEP);
+  for(let tick=1;tick<=half*4;tick++){
+    w.step(0,false);
+    const hidden=Math.floor(tick/half)%2===1;
+    assert.equal(w.platforms[1].hidden,hidden);
+    assert.equal(w.platforms[9].hidden,hidden);
+    assert.equal(w.gateVisible,!hidden);
+    assert.equal(w.spikes.length,hidden?0:1);
+    assert.ok(w.platforms.every((p,i)=>i===1 || i===9 || !p.hidden));
+  }
+});
+
+test("岛屿消失后角色会掉落，隐藏的星门无法通关，尖刺不伤人",()=>{
+  for(const i of [1,9]){
+    const w=new World(0,undefined,null,"hard");
+    w.time=5-2*STEP;
+    land(w,i,30);
+    assert.equal(w.p.ground,i);
+    w.step(0,false);
+    assert.equal(w.p.ground,-1);
+    assert.ok(w.p.y>w.platforms[i].y);
+    for(let t=0;t<120;t++)w.step(0,false);
+    assert.equal(w.failed,true);
+  }
+  const w=new World(0,undefined,null,"hard");
+  w.time=6;
+  w.collected=3;
+  land(w,9,17);
+  assert.equal(w.failed,false);
+  land(w,9,37);
+  assert.equal(w.won,false);
+  assert.equal(w.p.ground,-1);
+});
+
+test("复杂第一关第三座岛左右移动，第四座岛上下移动，角色与星星同步",()=>{
+  for(const i of [2,3]){
+    const w=new World(0,undefined,null,"hard");
+    land(w,i,15);
+    const landedX=w.p.x-w.platforms[i].x;
+    const [x,y]=w.level.land[i];
+    let min=0,max=0;
+    for(let t=0;t<600;t++){
+      w.step(0,false);
+      const a=w.platforms[i];
+      assert.equal(i===2?a.y:a.x,i===2?y:x);
+      const offset=i===2?a.x-x:a.y-y;
+      min=Math.min(min,offset);
+      max=Math.max(max,offset);
+      assert.equal(w.p.ground,i);
+      assert.equal(w.p.y,a.y);
+      assert.ok(Math.abs(w.p.x-a.x-landedX)<.01);
+      assert.equal(w.stars[0].x,w.platforms[2].x+30);
+    }
+    assert.ok(min < -15 && max > 15);
+  }
+});
+
 test("复杂模式只有一条命，首次坠落立即失败，重试从本关起始岛重新集星",()=>{
   for(const [index,level] of hardLevels.entries()){
     const easy=new World(index);
@@ -92,7 +156,7 @@ test("复杂模式只有一条命，首次坠落立即失败，重试从本关�
 });
 
 test("复杂模式触刺或碰到火球直接失败",()=>{
-  for(const index of [1,4]){
+  for(const index of [0,1,4]){
     const w=new World(index,undefined,null,"hard");
     const hazard=w.spikes[0] || w.fire[0];
     Object.assign(w.p,{x:hazard.x+4,y:hazard.y,ground:-1});

@@ -453,13 +453,16 @@
     c.save();
     c.translate(-camera,0);
     w.platforms.forEach((a,i)=>{
+      if(a.hidden)return;
+      if(a.fading)c.globalAlpha=.68+.25*cos(w.time*Math.PI*4);
       c.drawImage(tiles[i],round(a.x),round(a.y)-10);
+      c.globalAlpha=1;
     });
     if(w.index===0)sign(76,w.platforms[0].y);
     const turn=w.platforms[w.level.turn];
     if(turn)sign(turn.x+turn.w-11,turn.y,-1);
     obstacles(w,t);
-    gate(w.goal.x,w.goal.y,t,w.collected===3);
+    if(w.gateVisible)gate(w.goal.x,w.goal.y,t,w.collected===3);
     for(const star of w.stars){
       if(star.got)continue;
       const x=round(star.x),y=round(star.y+sin(t*3+star.i)*1.8);
