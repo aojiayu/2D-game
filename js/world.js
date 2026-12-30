@@ -52,11 +52,11 @@
   // On a return route the turning point is the centre of the far-right island.
   const hardLevels = [
     {
-      hint:"起始岛 3 秒后消失，落地触发下一座岛",
+      hint:"起始岛 2 秒后消失，落地触发下一座岛",
       land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,4]],[302,160,56,[0,19,4.8]],
         [396,130,68],[496,171,55],[583,137,55],
         [666,98,48],[737,145,46],[790,119,74]],
-      blink:{0:3,1:5,9:5}, spikes:[[9,9,2]],
+      blink:{0:2,1:3,9:3}, spikes:[[9,9,2]],
       stars:[[2,30],[5,27],[7,24]]
     },
     {

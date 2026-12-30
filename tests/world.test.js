@@ -77,7 +77,7 @@ function waitTicks(w,ticks){
   for(let i=0;i<ticks;i++)w.step(0,false);
 }
 
-test("复杂第一关起始岛和第二座岛从首次操作起分别每三秒、五秒显隐，终点独立触发",()=>{
+test("复杂第一关起始岛和第二座岛从首次操作起分别每两秒、三秒显隐，终点独立触发",()=>{
   const w=new World(0,undefined,null,"hard");
   waitTicks(w,800);
   assert.equal(w.time,0);
@@ -88,10 +88,10 @@ test("复杂第一关起始岛和第二座岛从首次操作起分别每三秒�
   assert.ok(w.spikes[0].x>=w.platforms.at(-1).x && w.spikes[0].x+w.spikes[0].w<w.goal.x);
   w.step(0,true);
   land(w,4,30);
-  const half=5/STEP;
+  const half=3/STEP;
   for(let tick=3;tick<=half*4;tick++){
     w.step(0,false);
-    assert.equal(w.platforms[0].hidden,Math.floor(tick/(3/STEP))%2===1);
+    assert.equal(w.platforms[0].hidden,Math.floor(tick/(2/STEP))%2===1);
     assert.equal(w.platforms[1].hidden,Math.floor(tick/half)%2===1);
     assert.equal(w.gateVisible,true);
     assert.equal(w.platforms[9].fading,false);
@@ -112,7 +112,7 @@ test("岛屿消失后角色会掉落，隐藏的星门无法通关，尖刺不�
     const w=new World(0,undefined,null,"hard");
     if(i===9)land(w,8,20);
     else land(w,4,20);
-    waitTicks(w,(i===0?3:5)/STEP-(i===9?2:3));
+    waitTicks(w,(i===0?2:3)/STEP-(i===9?2:3));
     land(w,i,30);
     assert.equal(w.p.ground,i);
     w.step(0,false);
@@ -123,7 +123,7 @@ test("岛屿消失后角色会掉落，隐藏的星门无法通关，尖刺不�
   }
   const w=new World(0,undefined,null,"hard");
   land(w,8,20);
-  waitTicks(w,6/STEP);
+  waitTicks(w,4/STEP);
   w.collected=3;
   land(w,9,17);
   assert.equal(w.failed,false);
