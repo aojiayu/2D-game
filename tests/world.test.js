@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { World, levels, hardLevels, STEP } = require("../js/world");
+const { World, levels, hardLevels, STEP, SPIKE_WIDTH } = require("../js/world");
 
 // Recorded inputs only. Each segment is [ticks, horizontal axis, jump on first tick].
 const routes = [
@@ -57,12 +57,28 @@ for (const [index,level] of levels.entries()) {
   });
 }
 
-test("复杂第一关的第二座岛、终点岛和门前单刺同步显示五秒、消失五秒",()=>{
+test("两种模式每组尖刺都是两颗或三颗，碰撞范围与整组宽度相同且不超出平台",()=>{
+  for(const mode of ["easy","hard"]){
+    for(const index of levels.keys()){
+      const w=new World(index,undefined,null,mode);
+      const groups=w.level.spikes || [];
+      assert.equal(w.spikes.length,groups.length);
+      groups.forEach(([island,dx,count],j)=>{
+        assert.ok(count===2 || count===3);
+        assert.equal(w.spikes[j].w,count*SPIKE_WIDTH);
+        assert.ok(dx>=0 && dx+w.spikes[j].w<=w.platforms[island].w);
+      });
+      if(index===1)assert.deepEqual(groups.slice(0,2).map(group=>group[2]),[3,2]);
+    }
+  }
+});
+
+test("复杂第一关的第二座岛、终点岛和门前双刺同步显示五秒、消失五秒",()=>{
   const w=new World(0,undefined,null,"hard");
   assert.equal(w.gateVisible,true);
   assert.equal(w.spikes.length,1);
-  assert.equal(w.spikes[0].w,8);
-  assert.ok(w.spikes[0].x>=w.platforms.at(-1).x && w.spikes[0].x+8<w.goal.x);
+  assert.equal(w.spikes[0].w,2*SPIKE_WIDTH);
+  assert.ok(w.spikes[0].x>=w.platforms.at(-1).x && w.spikes[0].x+w.spikes[0].w<w.goal.x);
   w.started=true;
   const half=Math.round(5/STEP);
   for(let tick=1;tick<=half*4;tick++){

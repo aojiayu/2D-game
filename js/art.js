@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const {W,H} = Game;
+  const {W,H,SPIKE_WIDTH} = Game;
   const view = document.getElementById("view"), screen = view.getContext("2d");
   let c = screen, seed = 17;
   const rand = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296;
@@ -379,7 +379,7 @@
   function obstacles(w,t){
     for(const a of w.spikes){
       for(let i=0;i<a.w;i++){
-        const h=round(9-abs((i%8)-4)*2);
+        const h=SPIKE_WIDTH+1-abs((i%SPIKE_WIDTH)-SPIKE_WIDTH/2)*2;
         rect(a.x+i,a.y-h,1,h,"#f84255");
         rect(a.x+i,a.y-h,1,2,"#ffede1");
       }
@@ -422,7 +422,7 @@
       c.drawImage(scene,hard?-27:-178,-55);
       c.drawImage(layer(78,80,()=>island(78,true)),0,66);
       c.drawImage(layer(59,80,()=>island(59,false)),139,51);
-      if(hard)obstacles({spikes:[{x:51,y:76,w:24}],fire:[{x:105,y:69}]},.42);
+      if(hard)obstacles({spikes:[{x:51,y:76,w:3*SPIKE_WIDTH}],fire:[{x:105,y:69}]},.42);
       player({x:hard?75:43,y:hard?49:76,dir:1,vx:0,ground:hard?-1:0},.2,false);
       light(168,41,19,"#ffb924dd");
       sprite(starRows,gold,161,34);

@@ -20,15 +20,19 @@
     return scores;
   }
   const records={easy:readScores(data?.best),hard:readScores(data?.hardBest)};
-  // Only record failed attempts, never a position or a partial run in hard mode.
-  const streaks=levels.map((_,i)=>{
-    const entry=data?.streaks?.[i];
-    return {losses:Number.isSafeInteger(entry?.losses) && entry.losses>0 ? entry.losses : 0,
-            shown:entry?.shown===true};
-  });
+  function readStreaks(saved){
+    return levels.map((_,i)=>{
+      const entry=saved?.[i];
+      return {losses:Number.isSafeInteger(entry?.losses) && entry.losses>0 ? entry.losses : 0,
+              shown:entry?.shown===true};
+    });
+  }
+  // Keep the original hard-mode storage key for existing players.
+  const streaks={easy:readStreaks(data?.easyStreaks),hard:readStreaks(data?.streaks)};
   const save = () => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({best:records.easy,hardBest:records.hard,sound,easySave,streaks}));
+      localStorage.setItem(storageKey, JSON.stringify({best:records.easy,hardBest:records.hard,
+        sound,easySave,streaks:streaks.hard,easyStreaks:streaks.easy}));
     } catch {}
   };
   const pad = n => String(n).padStart(2,"0");
@@ -126,8 +130,9 @@
     $("hint").textContent=world.level.hint;
     $("notice").textContent="";
     toast=0;
-    if(mode==="hard" && streaks[i].losses===3 && !streaks[i].shown){
-      streaks[i].shown=true;
+    const streak=streaks[mode][i];
+    if(!resume && streak.losses===3 && !streak.shown){
+      streak.shown=true;
       save();
       notify("三次挑战失败啦～难道这就是你的极限？😜",5);
     }
@@ -187,7 +192,7 @@
       burst(pos,"#ffa78a",24,67);
     } else if(type==="fail"){
       if(mode==="easy")easySave=null;
-      else streaks[world.index].losses++;
+      streaks[mode][world.index].losses++;
       updateHearts();
       $("notice").textContent="";
       toast=0;
@@ -200,7 +205,7 @@
       const best=records[mode];
       best[i]=Math.min(best[i]||Infinity,world.time);
       if(mode==="easy")easySave=null;
-      else streaks[i]={losses:0,shown:false};
+      streaks[mode][i]={losses:0,shown:false};
       save();
       show("win");
     } else {

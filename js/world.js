@@ -1,8 +1,10 @@
 // World units are sprite pixels. Each platform is [left, top, width, motion?].
 // Motion = [horizontal excursion, vertical excursion, period in seconds].
+// Spike groups = [platform index, left offset, number of spikes (2 or 3)].
 (function (root) {
   "use strict";
   const W = 480, H = 248, STEP = 1 / 120, MAX_REVIVES = 3;
+  const SPIKE_WIDTH = 8;
   const levels = [
     {
       name: "星落山谷", hint: "集齐三颗星星，进入传送门",
@@ -12,12 +14,12 @@
     {
       name: "荆棘小径", hint: "跳过红色尖刺，空中还能再跳一次",
       land: [[0,181,122],[148,161,48],[224,140,88],[337,118,41],[403,146,77]],
-      stars: [[1,24],[2,67],[3,21]], spikes: [[0,82,24],[2,30,20]]
+      stars: [[1,24],[2,67],[3,21]], spikes: [[0,82,3],[2,30,2]]
     },
     {
       name: "云端阶梯", hint: "在最高点再跳一次，登上高台",
       land: [[0,203,80],[106,161,46],[183,120,44],[251,166,42],[320,123,44],[398,87,82]],
-      stars: [[1,23],[2,22],[4,22]], spikes:[[5,8,14]]
+      stars: [[1,23],[2,22],[4,22]], spikes:[[5,8,2]]
     },
     {
       name: "漂流岛", hint: "等中间的浮岛降下来，再跳上去",
@@ -32,17 +34,17 @@
     {
       name: "折返星桥", hint: "沿着上层星桥向左折返",
       land: [[0,209,90],[119,187,54],[204,174,62],[305,156,52],[389,117,63],[289,87,54],[180,76,62,[19,0,3.6]],[0,88,98]],
-      turn:4, stars: [[2,31],[4,32],[6,30]], spikes: [[3,31,16]]
+      turn:4, stars: [[2,31],[4,32],[6,30]], spikes: [[3,31,2]]
     },
     {
       name: "逆风峡谷", hint: "留意升降浮岛与火球的节奏",
       land: [[0,193,84],[123,163,42,[0,27,4]],[194,127,60],[293,144,49,[28,0,4.5]],[388,111,92]],
-      stars: [[1,21],[2,30],[3,24]], fire: [[179,123,0,33,3.3]], spikes:[[4,14,16]]
+      stars: [[1,21],[2,30],[3,24]], fire: [[179,123,0,33,3.3]], spikes:[[4,14,2]]
     },
     {
       name: "最后的星门", hint: "登上右侧高台，穿过星桥回家",
       land: [[0,206,89],[127,184,52,[22,0,4]],[218,168,63],[319,150,44],[403,115,56],[282,93,54,[21,0,4]],[173,83,49],[0,93,94]],
-      turn:4, stars: [[1,26],[4,28],[6,24]], spikes:[[2,24,16],[7,63,16]],
+      turn:4, stars: [[1,26],[4,28],[6,24]], spikes:[[2,24,2],[7,63,2]],
       fire: [[378,122,0,29,2.9],[246,68,0,29,3.3]]
     }
   ];
@@ -54,20 +56,20 @@
       land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,4]],[302,160,56,[0,19,4.8]],
         [396,130,68],[496,171,55],[583,137,55],
         [666,98,48],[737,145,46],[790,119,74]],
-      blink:{islands:[1,9],seconds:5}, spikes:[[9,13,8]],
+      blink:{islands:[1,9],seconds:5}, spikes:[[9,9,2]],
       stars:[[2,30],[5,27],[7,24]]
     },
     {
       hint:"看准尖刺之间的空隙再落地",
       land:[...levels[1].land.slice(0,4),[406,159,69],[500,129,48],[577,101,65],
         [668,155,46],[742,131,43],[805,99,76]],
-      stars:[[2,67],[5,24],[8,22]], spikes:[...levels[1].spikes,[4,42,16],[6,8,16],[9,9,12]]
+      stars:[[2,67],[5,24],[8,22]], spikes:[...levels[1].spikes,[4,42,2],[6,8,2],[9,9,2]]
     },
     {
       hint:"越过两道山脊，登上最高的浮岛",
       land:[...levels[2].land.slice(0,5),[398,87,53],[475,135,43],[538,182,44],
         [612,141,43],[684,99,46],[748,137,37],[797,85,82]],
-      stars:[[2,22],[5,32],[9,23]], spikes:[[5,6,12],[7,24,13],[11,60,15]]
+      stars:[[2,22],[5,32],[9,23]], spikes:[[5,6,2],[7,24,2],[11,60,2]]
     },
     {
       hint:"跟着升降节奏穿过两片漂流岛",
@@ -87,21 +89,21 @@
       land:[...levels[5].land.slice(0,4),[392,192,55],[482,172,51],[573,197,58],[676,164,52],
         [765,117,63],[661,84,52],[550,105,55],[449,82,50,[14,0,4]],
         [346,95,51],[238,77,54],[131,101,49],levels[5].land.at(-1)],
-      turn:8, stars:[[2,31],[8,32],[13,27]], spikes:[[3,31,16],[6,31,16],[10,6,14]]
+      turn:8, stars:[[2,31],[8,32],[13,27]], spikes:[[3,31,2],[6,31,2],[10,6,2]]
     },
     {
       hint:"越过火球，在浮岛靠近时起跳",
       land:[...levels[6].land.slice(0,4),[388,111,62],[488,151,45,[0,21,4]],
         [574,122,47],[658,160,42,[21,0,4]],[743,121,42,[0,19,4.4]],[801,98,54]],
       stars:[[1,21],[4,42],[7,21]], fire:[...levels[6].fire,[555,129,0,33,3.6],[722,130,0,34,3]],
-      spikes:[[4,12,16],[6,29,12]]
+      spikes:[[4,12,2],[6,29,2]]
     },
     {
       hint:"穿过下层峡谷，在尽头折返，沿上层回到星门",
       land:[...levels[7].land.slice(0,4),[405,190,49],[503,165,48,[17,0,4.2]],
         [596,199,52],[686,161,50],[790,113,57],[676,85,54],[575,104,51],
         [479,80,49],[367,103,55,[17,0,4]],[259,80,49],[151,100,51],levels[7].land.at(-1)],
-      turn:8, stars:[[2,13],[8,28],[12,28]], spikes:[[2,32,16],[6,33,14],[10,30,14],[15,63,16]],
+      turn:8, stars:[[2,13],[8,28],[12,28]], spikes:[[2,32,2],[6,33,2],[10,30,2],[15,63,2]],
       fire:[[384,151,0,26,3.4],[765,130,0,29,3.2],[552,78,0,26,3.6],[229,84,0,25,3.3]]
     }
   ].map((route,i)=>({...route,name:levels[i].name}));
@@ -141,9 +143,9 @@
     }
     hazards() {
       this.fire = (this.level.fire || []).map(([x,y,dx,dy,s]) => moving([x,y,0,[dx,dy,s]],this.time));
-      this.spikes = (this.level.spikes || []).filter(([i])=>!this.platforms[i].hidden).map(([i,dx,w]) => {
+      this.spikes = (this.level.spikes || []).filter(([i])=>!this.platforms[i].hidden).map(([i,dx,count]) => {
         const a = this.platforms[i];
-        return {x:a.x+dx,y:a.y,w};
+        return {x:a.x+dx,y:a.y,w:count*SPIKE_WIDTH};
       });
       for (const star of this.stars) {
         const a = this.platforms[star.i];
@@ -157,7 +159,7 @@
       const reach = Math.abs(motion?.[0] || 0);
       let nearest = null;
       for (let x=6; x<=width-6; x++) {
-        if (this.level.spikes?.some(([j,start,w])=>i===j && x>start-6 && x<start+w+6)) continue;
+        if (this.level.spikes?.some(([j,start,count])=>i===j && x>start-6 && x<start+count*SPIKE_WIDTH+6)) continue;
         if (this.level.fire?.some(([fx,,travel])=>Math.abs(fx-left-x)<14+reach+Math.abs(travel))) continue;
         // Prefer some runway on both sides, even after a last-pixel landing.
         const score = Math.abs(x-dx) + 2*Math.max(0,13-x,x-width+13);
@@ -282,7 +284,7 @@
       }
     }
   }
-  const api = {W,H,STEP,MAX_REVIVES,levels,hardLevels,World};
+  const api = {W,H,STEP,MAX_REVIVES,SPIKE_WIDTH,levels,hardLevels,World};
   if (typeof module !== "undefined") module.exports = api;
   else root.Game = api;
 })(globalThis);
