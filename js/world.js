@@ -52,12 +52,12 @@
   // On a return route the turning point is the centre of the far-right island.
   const hardLevels = [
     {
-      hint:"前两岛 1 秒后消失，跑到路牌处起跳，落地马上再跳",
+      hint:"跑到路牌处起跳，第 2 座岛在开局 1.5 秒后消失",
       land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,2]],[302,160,56,[0,19,2.4]],
         [396,130,68],[496,171,55],[583,137,55,[0,18,3.6]],
         [666,98,48],[737,145,46],[790,119,74]],
       // Seconds visible, then seconds hidden, starting at each island's trigger.
-      blink:{0:[1,2],1:[1,2],5:[1,2],9:[3,3]}, spikes:[[4,42,2],[9,9,2]],
+      blink:{0:[1,2],1:[1.5,2],5:[1,2],9:[3,3]}, spikes:[[4,42,2],[9,9,2]],
       stars:[[2,30],[5,27],[7,24]]
     },
     {

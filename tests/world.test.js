@@ -15,7 +15,8 @@ const routes = [
 ];
 
 const longRoutes = [
-  [[50,1,0],[65,1,1],[43,1,1],[91,1,1],[123,1,1],[43,1,1],[79,1,1],[195,0,0],[14,1,0],[59,1,1],[71,1,1],[52,0,0],[43,1,1],[72,1,1],[24,0,0],[43,1,1],[62,1,1],[2,0,0],[91,1,1],[23,0,0],[43,1,1],[45,1,1],[26,0,0]],
+  // Land on island 2 at 0.925 s and jump again at 1.425 s.
+  [[50,1,0],[65,1,1],[55,0,0],[32,1,1],[102,1,1],[123,1,1],[43,1,1],[79,1,1],[195,0,0],[14,1,0],[59,1,1],[71,1,1],[52,0,0],[43,1,1],[72,1,1],[24,0,0],[43,1,1],[62,1,1],[2,0,0],[91,1,1],[23,0,0],[43,1,1],[45,1,1],[26,0,0]],
   [[59,1,1],[112,1,1],[68,1,1],[88,1,1],[67,1,1],[111,1,1],[43,1,1],[88,1,1],[43,1,1],[74,1,1],[16,0,0],[108,1,1],[9,0,0],[84,1,1],[43,1,1],[63,1,1]],
   [[43,1,1],[77,1,1],[2,0,0],[43,1,1],[55,1,1],[25,0,0],[89,1,1],[24,0,0],[43,1,1],[49,1,1],[29,0,0],[43,1,1],[73,1,1],[11,0,0],[86,1,1],[28,0,0],[68,1,1],[46,0,0],[43,1,1],[70,1,1],[10,0,0],[43,1,1],[52,1,1],[27,0,0],[78,1,1],[31,0,0],[43,1,1],[39,1,1]],
   [[68,1,1],[87,1,1],[100,1,1],[102,1,1],[43,1,1],[71,1,1],[133,1,1],[43,1,1],[83,1,1],[102,1,1],[103,1,1],[43,1,1],[64,1,1]],
@@ -77,7 +78,7 @@ function waitTicks(w,ticks){
   for(let i=0;i<ticks;i++)w.step(0,false);
 }
 
-test("复杂第一关前两岛同时显示一秒、消失两秒，第六岛与终点独立触发",()=>{
+test("复杂第一关前两岛分别显示 1 秒和 1.5 秒，均消失 2 秒，第六岛与终点独立触发",()=>{
   const w=new World(0,undefined,null,"hard");
   waitTicks(w,800);
   assert.equal(w.time,0);
@@ -89,11 +90,11 @@ test("复杂第一关前两岛同时显示一秒、消失两秒，第六岛与�
   w.step(0,true);
   land(w,3,25);
   const period=3/STEP;
-  for(let tick=3;tick<=period*2;tick++){
+  const secondPeriod=3.5/STEP;
+  for(let tick=3;tick<=secondPeriod*2;tick++){
     w.step(0,false);
-    const hidden=tick%period>=1/STEP;
-    assert.equal(w.platforms[0].hidden,hidden);
-    assert.equal(w.platforms[1].hidden,hidden);
+    assert.equal(w.platforms[0].hidden,tick%period>=1/STEP);
+    assert.equal(w.platforms[1].hidden,tick%secondPeriod>=1.5/STEP);
     assert.equal(w.platforms[5].hidden,false);
     assert.equal(w.platformTicks[5],null);
   }
@@ -134,10 +135,10 @@ test("复杂第一关第五岛触刺不会启动第六岛，隐藏时无法收�
 });
 
 test("岛屿消失后角色会掉落，隐藏的星门无法通关，尖刺不伤人",()=>{
-  for(const i of [0,1,5,9]){
+  for(const [i,visible] of [[0,1],[1,1.5],[5,1],[9,3]]){
     const w=new World(0,undefined,null,"hard");
     land(w,i>=5?i-1:3,20);
-    waitTicks(w,(i===9?3:1)/STEP-w.platformTicks[i]-2);
+    waitTicks(w,visible/STEP-w.platformTicks[i]-2);
     land(w,i,30);
     assert.equal(w.p.ground,i);
     w.step(0,false);
