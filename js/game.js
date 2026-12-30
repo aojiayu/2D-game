@@ -136,7 +136,7 @@
     if(!resume && streak.losses===3 && !streak.shown){
       streak.shown=true;
       save();
-      notify("三次挑战失败啦～难道这就是你的极限？😜",5);
+      notify("难道这就是你的极限？😜",5);
     }
     timer.textContent=clock(world.time);
     $("mode").textContent=modeName();
