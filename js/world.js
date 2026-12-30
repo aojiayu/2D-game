@@ -52,11 +52,11 @@
   // On a return route the turning point is the centre of the far-right island.
   const hardLevels = [
     {
-      hint:"第 2 座岛和终点岛出现 5 秒，消失 5 秒",
+      hint:"起始岛 3 秒后消失，落地触发下一座岛",
       land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,4]],[302,160,56,[0,19,4.8]],
         [396,130,68],[496,171,55],[583,137,55],
         [666,98,48],[737,145,46],[790,119,74]],
-      blink:{islands:[1,9],seconds:5}, spikes:[[9,9,2]],
+      blink:{0:3,1:5,9:5}, spikes:[[9,9,2]],
       stars:[[2,30],[5,27],[7,24]]
     },
     {
@@ -125,6 +125,8 @@
       this.respawn = 0;
       this.stars = this.level.stars.map(([i,dx]) => ({i,dx,got:false}));
       this.checkpoint = {i:0, dx:40, dir:1};
+      // Null means dormant. The start island counts as the first landing.
+      this.platformTicks=this.level.land.map((_,i)=>i<=1 ? 0 : null);
       if (this.mode === "easy" && saved?.index === index && Number.isInteger(saved.i) && this.level.land[saved.i] &&
           Number.isFinite(saved.dx) && Number.isFinite(saved.time) && saved.time >= 0 &&
           Number.isInteger(saved.deaths) && saved.deaths >= 0 && Array.isArray(saved.stars)) {
@@ -132,14 +134,33 @@
         // Older saves had unlimited revives. Keep the checkpoint, with no extra lives.
         this.deaths = Math.min(saved.deaths, MAX_REVIVES);
         this.setCheckpoint(saved.i, saved.dx, saved.dir === -1 ? -1 : 1);
+        const elapsed=Math.round(this.time/STEP);
+        this.platformTicks=this.platformTicks.map((initial,i)=>{
+          // Old saves used the level clock for every island.
+          if(!Array.isArray(saved.platformTicks))return i<=saved.i+1 ? elapsed : null;
+          const ticks=saved.platformTicks[i];
+          return Number.isSafeInteger(ticks) && ticks>=0 && ticks<=elapsed ? ticks : initial;
+        });
         this.stars.forEach((star,n) => { star.got = saved.stars[n] === true; });
         this.collected = this.stars.filter(s=>s.got).length;
       }
-      this.platforms = this.level.land.map(p => moving(p,this.time));
+      this.platforms = this.level.land.map((row,i)=>this.platformAt(row,i));
       this.hazards();
       const goal = this.platforms.at(-1);
       this.goal = {x:goal.x+goal.w/2, y:goal.y};
       this.spawn();
+    }
+    platformAt(row,i){
+      const ticks=this.platformTicks[i] ?? 0;
+      const platform=moving(row,ticks*STEP);
+      const seconds=this.level.blink?.[i];
+      if(seconds){
+        const half=Math.round(seconds/STEP);
+        const phase=ticks%(2*half);
+        platform.hidden=phase>=half;
+        platform.fading=!platform.hidden && phase>=half-.75/STEP;
+      }
+      return platform;
     }
     hazards() {
       this.fire = (this.level.fire || []).map(([x,y,dx,dy,s]) => moving([x,y,0,[dx,dy,s]],this.time));
@@ -170,6 +191,7 @@
     snapshot() {
       if (this.mode !== "easy") return null;
       return {...this.checkpoint, index:this.index, time:this.time, deaths:this.deaths,
+              platformTicks:[...this.platformTicks],
               stars:this.stars.map(s=>s.got)};
     }
     spawn() {
@@ -202,16 +224,11 @@
       if (!this.started) return;
       this.time += STEP;
       const p = this.p;
-      const blink=this.level.blink;
-      // Use whole simulation ticks so both transitions occur on the exact frame.
-      const phase=blink ? Math.round(this.time/STEP) % (2*blink.seconds/STEP) * STEP : 0;
       this.platforms = this.level.land.map((row,i) => {
-        const next = moving(row,this.time);
-        if(blink?.islands.includes(i)){
-          next.hidden=phase>=blink.seconds;
-          next.fading=phase>=blink.seconds-.75 && !next.hidden;
-          if(next.hidden && p.ground===i)p.ground=-1;
-        }
+        if(this.platformTicks[i]===null)return this.platforms[i];
+        this.platformTicks[i]++;
+        const next=this.platformAt(row,i);
+        if(next.hidden && p.ground===i)p.ground=-1;
         if (p.ground === i) {
           p.x += next.x-this.platforms[i].x;
           p.y = next.y;
@@ -267,9 +284,13 @@
         return;
       }
       // Update only after the landing survives collision checks.
-      if (this.mode === "easy" && p.ground>=0 && p.ground!==previousGround) {
-        this.setCheckpoint(p.ground,p.x-this.platforms[p.ground].x,p.dir);
-        this.event("checkpoint",p);
+      if (p.ground>=0 && p.ground!==previousGround) {
+        const next=p.ground+1;
+        if(this.platformTicks[next]===null)this.platformTicks[next]=0;
+        if(this.mode==="easy"){
+          this.setCheckpoint(p.ground,p.x-this.platforms[p.ground].x,p.dir);
+          this.event("checkpoint",p);
+        }
       }
       for (const star of this.stars) {
         if (!star.got && Math.abs(star.x-p.x)<10 && Math.abs(star.y-p.y+9)<14) {

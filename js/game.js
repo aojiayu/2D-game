@@ -116,6 +116,8 @@
   function start(i,resume=null){
     if(!canPlay(i))return;
     clearInput();
+    // A win or failure can stop the previous frame mid-step loop.
+    remainder=0;
     menu=previous="";
     $("overlay").hidden=true;
     particles=[];

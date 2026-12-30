@@ -458,7 +458,7 @@
       c.drawImage(tiles[i],round(a.x),round(a.y)-10);
       c.globalAlpha=1;
     });
-    if(w.index===0)sign(76,w.platforms[0].y);
+    if(w.index===0 && !w.platforms[0].hidden)sign(76,w.platforms[0].y);
     const turn=w.platforms[w.level.turn];
     if(turn)sign(turn.x+turn.w-11,turn.y,-1);
     obstacles(w,t);
