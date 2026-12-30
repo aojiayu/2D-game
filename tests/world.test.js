@@ -15,7 +15,7 @@ const routes = [
 ];
 
 const longRoutes = [
-  [[43,1,1],[91,1,1],[43,1,1],[106,1,1],[103,1,1],[10,0,0],[43,1,1],[72,1,1],[129,1,1],[43,1,1],[81,1,1],[4,0,0],[43,1,1],[59,1,1],[22,0,0],[93,1,1],[21,0,0],[43,1,1],[45,1,1],[26,0,0]],
+  [[50,1,0],[65,1,1],[43,1,1],[91,1,1],[123,1,1],[43,1,1],[79,1,1],[195,0,0],[14,1,0],[59,1,1],[71,1,1],[52,0,0],[43,1,1],[72,1,1],[24,0,0],[43,1,1],[62,1,1],[2,0,0],[91,1,1],[23,0,0],[43,1,1],[45,1,1],[26,0,0]],
   [[59,1,1],[112,1,1],[68,1,1],[88,1,1],[67,1,1],[111,1,1],[43,1,1],[88,1,1],[43,1,1],[74,1,1],[16,0,0],[108,1,1],[9,0,0],[84,1,1],[43,1,1],[63,1,1]],
   [[43,1,1],[77,1,1],[2,0,0],[43,1,1],[55,1,1],[25,0,0],[89,1,1],[24,0,0],[43,1,1],[49,1,1],[29,0,0],[43,1,1],[73,1,1],[11,0,0],[86,1,1],[28,0,0],[68,1,1],[46,0,0],[43,1,1],[70,1,1],[10,0,0],[43,1,1],[52,1,1],[27,0,0],[78,1,1],[31,0,0],[43,1,1],[39,1,1]],
   [[68,1,1],[87,1,1],[100,1,1],[102,1,1],[43,1,1],[71,1,1],[133,1,1],[43,1,1],[83,1,1],[102,1,1],[103,1,1],[43,1,1],[64,1,1]],
@@ -77,42 +77,67 @@ function waitTicks(w,ticks){
   for(let i=0;i<ticks;i++)w.step(0,false);
 }
 
-test("复杂第一关起始岛和第二座岛从首次操作起分别每两秒、三秒显隐，终点独立触发",()=>{
+test("复杂第一关前两岛同时显示一秒、消失两秒，第六岛与终点独立触发",()=>{
   const w=new World(0,undefined,null,"hard");
   waitTicks(w,800);
   assert.equal(w.time,0);
   assert.equal(w.platforms[0].hidden,false);
   assert.equal(w.gateVisible,true);
-  assert.equal(w.spikes.length,1);
-  assert.equal(w.spikes[0].w,2*SPIKE_WIDTH);
-  assert.ok(w.spikes[0].x>=w.platforms.at(-1).x && w.spikes[0].x+w.spikes[0].w<w.goal.x);
+  assert.deepEqual(w.level.spikes,[[4,42,2],[9,9,2]]);
+  const gateSpikes=w.spikes.at(-1);
+  assert.ok(gateSpikes.x>=w.platforms.at(-1).x && gateSpikes.x+gateSpikes.w<w.goal.x);
   w.step(0,true);
-  land(w,4,30);
-  const half=3/STEP;
-  for(let tick=3;tick<=half*4;tick++){
+  land(w,3,25);
+  const period=3/STEP;
+  for(let tick=3;tick<=period*2;tick++){
     w.step(0,false);
-    assert.equal(w.platforms[0].hidden,Math.floor(tick/(2/STEP))%2===1);
-    assert.equal(w.platforms[1].hidden,Math.floor(tick/half)%2===1);
+    const hidden=tick%period>=1/STEP;
+    assert.equal(w.platforms[0].hidden,hidden);
+    assert.equal(w.platforms[1].hidden,hidden);
+    assert.equal(w.platforms[5].hidden,false);
+    assert.equal(w.platformTicks[5],null);
+  }
+  waitTicks(w,55);
+  land(w,4,20);
+  for(let tick=1;tick<=period*2;tick++){
+    if(tick===80)land(w,4,20);
+    else w.step(0,false);
+    const hidden=tick%period>=1/STEP;
+    assert.equal(w.platforms[5].hidden,hidden);
+    assert.equal(w.stars[1].hidden,hidden);
     assert.equal(w.gateVisible,true);
     assert.equal(w.platforms[9].fading,false);
   }
   land(w,8,20);
-  for(let tick=1;tick<=half*2;tick++){
+  for(let tick=1;tick<=period*2;tick++){
     if(tick===300)land(w,8,20);
     else w.step(0,false);
-    const hidden=tick>=half && tick<2*half;
+    const hidden=tick>=period && tick<2*period;
     assert.equal(w.platforms[9].hidden,hidden);
     assert.equal(w.gateVisible,!hidden);
-    assert.equal(w.spikes.length,hidden?0:1);
+    assert.equal(w.spikes.length,hidden?1:2);
   }
 });
 
+test("复杂第一关第五岛触刺不会启动第六岛，隐藏时无法收星或启动第七岛",()=>{
+  const hit=new World(0,undefined,null,"hard");
+  land(hit,4,50);
+  assert.equal(hit.failed,true);
+  assert.equal(hit.platformTicks[5],null);
+  const w=new World(0,undefined,null,"hard");
+  land(w,4,20);
+  waitTicks(w,1/STEP);
+  land(w,5,27);
+  assert.equal(w.p.ground,-1);
+  assert.equal(w.collected,0);
+  assert.equal(w.platformTicks[6],null);
+});
+
 test("岛屿消失后角色会掉落，隐藏的星门无法通关，尖刺不伤人",()=>{
-  for(const i of [0,1,9]){
+  for(const i of [0,1,5,9]){
     const w=new World(0,undefined,null,"hard");
-    if(i===9)land(w,8,20);
-    else land(w,4,20);
-    waitTicks(w,(i===0?2:3)/STEP-(i===9?2:3));
+    land(w,i>=5?i-1:3,20);
+    waitTicks(w,(i===9?3:1)/STEP-w.platformTicks[i]-2);
     land(w,i,30);
     assert.equal(w.p.ground,i);
     w.step(0,false);
@@ -140,7 +165,7 @@ test("每座移动岛从前一座安全落地起运动，包含折返路线，�
         if(!motion)return;
         const w=new World(index,undefined,null,mode);
         w.step(0,true);
-        waitTicks(w,119);
+        waitTicks(w,69);
         const position=()=>[w.platforms[i].x,w.platforms[i].y];
         if(i===1){
           assert.notDeepEqual(position(),[x,y]);
@@ -155,6 +180,7 @@ test("每座移动岛从前一座安全落地起运动，包含折返路线，�
         waitTicks(w,30);
         assert.notDeepEqual(position(),[x,y]);
         land(w,i-1,dx);
+        assert.equal(w.p.ground,i-1);
         assert.equal(w.platformTicks[i],31);
       });
     }
@@ -182,9 +208,10 @@ test("触刺不触发下一座岛，读档保留已经触发的运动和未触�
   assert.equal(old.platformTicks[3],null);
 });
 
-test("复杂第一关第三座岛左右移动，第四座岛上下移动，角色与星星同步",()=>{
-  for(const i of [2,3]){
+test("复杂第一关第三、四岛加速，第七岛升降，角色与星星同步",()=>{
+  for(const [i,period] of [[2,2],[3,2.4],[6,3.6]]){
     const w=new World(0,undefined,null,"hard");
+    assert.equal(w.level.land[i][3][2],period);
     land(w,i-1,20);
     land(w,i,15);
     const landedX=w.p.x-w.platforms[i].x;

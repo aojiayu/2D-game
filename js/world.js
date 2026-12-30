@@ -52,11 +52,12 @@
   // On a return route the turning point is the centre of the far-right island.
   const hardLevels = [
     {
-      hint:"起始岛 2 秒后消失，落地触发下一座岛",
-      land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,4]],[302,160,56,[0,19,4.8]],
-        [396,130,68],[496,171,55],[583,137,55],
+      hint:"前两岛 1 秒后消失，跑到路牌处起跳，落地马上再跳",
+      land:[...levels[0].land.slice(0,2),[210,132,60,[20,0,2]],[302,160,56,[0,19,2.4]],
+        [396,130,68],[496,171,55],[583,137,55,[0,18,3.6]],
         [666,98,48],[737,145,46],[790,119,74]],
-      blink:{0:2,1:3,9:3}, spikes:[[9,9,2]],
+      // Seconds visible, then seconds hidden, starting at each island's trigger.
+      blink:{0:[1,2],1:[1,2],5:[1,2],9:[3,3]}, spikes:[[4,42,2],[9,9,2]],
       stars:[[2,30],[5,27],[7,24]]
     },
     {
@@ -153,12 +154,13 @@
     platformAt(row,i){
       const ticks=this.platformTicks[i] ?? 0;
       const platform=moving(row,ticks*STEP);
-      const seconds=this.level.blink?.[i];
-      if(seconds){
-        const half=Math.round(seconds/STEP);
-        const phase=ticks%(2*half);
-        platform.hidden=phase>=half;
-        platform.fading=!platform.hidden && phase>=half-.75/STEP;
+      const cycle=this.level.blink?.[i];
+      if(cycle){
+        const [visible,hidden]=cycle;
+        const hideAt=Math.round(visible/STEP);
+        const phase=ticks%(hideAt+Math.round(hidden/STEP));
+        platform.hidden=phase>=hideAt;
+        platform.fading=!platform.hidden && phase>=hideAt-.75/STEP;
       }
       return platform;
     }
@@ -170,6 +172,7 @@
       });
       for (const star of this.stars) {
         const a = this.platforms[star.i];
+        star.hidden=!!a.hidden;
         star.x = a.x+star.dx;
         star.y = a.y-19;
       }
@@ -293,7 +296,7 @@
         }
       }
       for (const star of this.stars) {
-        if (!star.got && Math.abs(star.x-p.x)<10 && Math.abs(star.y-p.y+9)<14) {
+        if (!star.got && !star.hidden && Math.abs(star.x-p.x)<10 && Math.abs(star.y-p.y+9)<14) {
           this.collected++;
           star.got = true;
           this.event("star",star);

@@ -464,7 +464,7 @@
     obstacles(w,t);
     if(w.gateVisible)gate(w.goal.x,w.goal.y,t,w.collected===3);
     for(const star of w.stars){
-      if(star.got)continue;
+      if(star.got || star.hidden)continue;
       const x=round(star.x),y=round(star.y+sin(t*3+star.i)*1.8);
       light(x,y,18,"#ffc33fbe");
       sprite(starRows,gold,x-7,y-7);
