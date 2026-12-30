@@ -66,6 +66,7 @@ test("尖刺和火球触发复活", () => {
     world.started=true;
     world.step(0,false);
     assert.equal(world.deaths,1);
+    assert.equal(world.hearts,2);
     assert.ok(world.respawn>0);
   }
 });
@@ -83,6 +84,58 @@ function fall(world){
   assert.ok(world.respawn>0);
   while(world.respawn>0)world.step(0,false);
 }
+
+test("前三次坠落各扣一颗心，第四次失败且不能继续移动",()=>{
+  const events=[];
+  const w=new World(0,event=>events.push(event));
+  assert.equal(w.hearts,3);
+  land(w,1,29);
+  for(const remaining of [2,1,0]){
+    fall(w);
+    assert.equal(w.hearts,remaining);
+    assert.equal(w.p.ground,1);
+    assert.equal(w.collected,1);
+    assert.equal(w.failed,false);
+    assert.equal(new World(0,undefined,w.snapshot()).hearts,remaining);
+  }
+  Object.assign(w.p,{ground:-1,y:300});
+  w.step(0,false);
+  const stopped=w.time;
+  for(let i=0;i<100;i++)w.step(1,true);
+  assert.equal(w.failed,true);
+  assert.equal(w.won,false);
+  assert.equal(w.time,stopped);
+  assert.equal(w.hearts,0);
+  assert.equal(events.filter(e=>e==="restore").length,3);
+  assert.equal(events.filter(e=>e==="fail").length,1);
+  const retry=new World(0);
+  assert.equal(retry.hearts,3);
+  assert.equal(retry.p.ground,0);
+  assert.equal(retry.collected,0);
+});
+
+test("第三次复活后仍可通关，下一关恢复三颗心",()=>{
+  const w=new World(0);
+  w.started=true;
+  for(let i=0;i<3;i++)fall(w);
+  for(const [ticks,axis,jump] of routes[0]){
+    for(let t=0;t<ticks;t++)w.step(axis,t===0 && jump);
+  }
+  assert.equal(w.hearts,0);
+  assert.equal(w.won,true);
+  assert.equal(new World(1).hearts,3);
+});
+
+test("旧版多次复活的存档仍能读档，但不能获得额外复活",()=>{
+  const w=new World(0);
+  land(w,1,29);
+  const resumed=new World(0,undefined,{...w.snapshot(),deaths:9});
+  assert.equal(resumed.hearts,0);
+  assert.equal(resumed.p.ground,1);
+  Object.assign(resumed.p,{ground:-1,y:300});
+  resumed.step(1,false);
+  assert.equal(resumed.failed,true);
+});
 
 test("正常跳上第一座浮岛，走出平台坠落后保留星星和落脚点",()=>{
   let x;

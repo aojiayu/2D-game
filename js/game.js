@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const {World,STEP,levels} = Game;
+  const {World,STEP,MAX_REVIVES,levels} = Game;
   const $ = id => document.getElementById(id);
   const storageKey = "star-isles.v1";
   const best = Array(levels.length).fill(null);
@@ -21,7 +21,12 @@
   const pad = n => String(n).padStart(2,"0");
   const clock = time => pad(Math.floor(time/60))+":"+pad(Math.floor(time%60));
   const record = time => clock(time)+"."+pad(Math.floor(time*100)%100);
-  const unlocked = () => Math.min(levels.length-1,best.filter(Boolean).length);
+  // A level opens only after every preceding level has a completion time.
+  function unlocked(){
+    const firstUnbeaten=best.indexOf(null);
+    return firstUnbeaten<0 ? levels.length-1 : firstUnbeaten;
+  }
+  const canPlay = i => Number.isInteger(i) && i>=0 && i<=unlocked();
   let ctx;
   function tone(hz,end,len,type="sine") {
     if(!sound || !window.AudioContext)return;
@@ -56,6 +61,7 @@
     save();
   }
   function start(i,resume=null){
+    if(!canPlay(i))return;
     clearInput();
     menu=previous="";
     $("overlay").hidden=true;
@@ -76,7 +82,13 @@
     statusTime=0;
     if(resume && world.time>0)checkpointStatus("已读档");
     updateStars();
+    updateHearts();
     Art.paint(world,0,particles);
+  }
+  function updateHearts(){
+    const row=$("hearts");
+    [...row.children].forEach((heart,i)=>heart.classList.toggle("full",i<world.hearts));
+    row.setAttribute("aria-label","剩余复活机会 "+world.hearts+" / "+MAX_REVIVES);
   }
   function updateStars(){
     [...$("stars").children].forEach((s,i)=>s.classList.toggle("got",i<world.collected));
@@ -99,6 +111,7 @@
       checkpointStatus("已存档");
     } else if(type==="restore"){
       checkpointStatus("已复活");
+      if(!world.hearts)notify("最后一次复活，下次失误需重试本关");
       burst(pos,"#7affdc",12,34);
     } else if(type==="star"){
       saveRun();
@@ -108,9 +121,15 @@
       if(world.collected===3)notify("星门已开启！");
     } else if(type==="die"){
       clearInput();
+      updateHearts();
       saveRun();
       tone(265,51,.36,"triangle");
       burst(pos,"#ffa78a",24,67);
+    } else if(type==="fail"){
+      easySave=null;
+      save();
+      tone(330,42,.8,"triangle");
+      show("fail");
     } else if(type==="win"){
       tone(550,2210,.6);
       const i=world.index;
@@ -135,28 +154,36 @@
     clearInput();
     previous=menu;menu=kind;
     $("overlay").hidden=false;
-    $("back").hidden=kind==="win";
+    $("back").hidden=kind==="win" || kind==="fail";
     $("choices").replaceChildren();
     $("choices").className="";
     const i=world.index;
     $("tag").textContent="LEVEL "+pad(i+1)+" / "+pad(levels.length);
     if(kind==="map") {
-      $("tag").textContent="简单模式 · 落地自动存档";
+      $("tag").textContent=best[0]?"通关后解锁下一关":"请先通关第 1 关";
       $("title").textContent="选择关卡";
       $("choices").className="map";
       levels.forEach((level,n)=>{
         const b=choice("",()=>start(n),i===n?"current":"");
-        b.disabled=n>unlocked();
+        b.disabled=!canPlay(n);
+        if(b.disabled)b.title="通关第 "+n+" 关后解锁";
         const info=best[n]?record(best[n]):b.disabled?'<svg aria-label="未解锁"><use href="#lock"/></svg>':"已解锁";
         b.innerHTML="<strong>"+pad(n+1)+"</strong><span>"+level.name+"</span><small>"+info+"</small>";
       });
     } else if(kind==="pause"){
       $("title").textContent="游戏暂停";
       const rule=document.createElement("p");
-      rule.textContent="简单模式 · 失足后回到上一个台阶";
+      rule.textContent="台阶存档 · 剩余 "+world.hearts+" 次复活机会";
       $("choices").append(rule);
       choice("继续游戏",dismiss,"primary");
       choice("重新开始",()=>start(i));
+      choice("选择关卡",()=>show("map"));
+    } else if(kind==="fail"){
+      $("title").textContent="挑战失败";
+      const line=document.createElement("p");
+      line.textContent="复活机会已用完，重试后恢复 "+MAX_REVIVES+" 颗心";
+      $("choices").append(line);
+      choice("重试本关",()=>start(i),"primary");
       choice("选择关卡",()=>show("map"));
     } else {
       const last=i===levels.length-1;
@@ -173,8 +200,8 @@
     $("choices").querySelector(".primary,.current")?.focus({preventScroll:true});
   }
   function dismiss(){
-    if(menu==="win")return;
-    if(menu==="map" && (previous==="pause" || world.won))return show(world.won?"win":"pause");
+    if(menu==="win" || menu==="fail")return;
+    if(menu==="map" && previous)return show(previous);
     menu=previous="";
     $("overlay").hidden=true;
     clearInput();
@@ -226,6 +253,7 @@
       return;
     }
     if(menu){
+      if(menu==="fail" && e.code==="KeyR" && !e.repeat)start(world.index);
       if(e.code==="Tab"){
         const buttons=[...$("panel").querySelectorAll("button:not([hidden]):enabled")];
         const index=buttons.indexOf(document.activeElement);
@@ -264,7 +292,7 @@
     if(world.started && !menu)show("pause");
   });
   window.addEventListener("pagehide",()=>{
-    if(world.started && !world.won)saveRun();
+    if(world.started && !world.won && !world.failed)saveRun();
   });
   let last=performance.now(),remainder=0;
   function frame(now) {
@@ -293,7 +321,7 @@
     }
     requestAnimationFrame(frame);
   }
-  if(Number.isInteger(easySave?.index) && easySave.index>=0 && easySave.index<=unlocked()){
+  if(canPlay(easySave?.index)){
     start(easySave.index,easySave);
   } else start(unlocked());
   requestAnimationFrame(frame);

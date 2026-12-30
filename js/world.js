@@ -2,7 +2,7 @@
 // Motion = [horizontal excursion, vertical excursion, period in seconds].
 (function (root) {
   "use strict";
-  const W = 480, H = 248, STEP = 1 / 120;
+  const W = 480, H = 248, STEP = 1 / 120, MAX_REVIVES = 3;
   const levels = [
     {
       name: "星落山谷", hint: "集齐三颗星星，进入传送门",
@@ -58,7 +58,7 @@
       this.level = levels[index];
       this.event = event;
       this.time = this.deaths = this.collected = 0;
-      this.started = this.won = false;
+      this.started = this.won = this.failed = false;
       this.respawn = 0;
       this.stars = this.level.stars.map(([i,dx]) => ({i,dx,got:false}));
       this.checkpoint = {i:0, dx:40, dir:1};
@@ -66,7 +66,8 @@
           Number.isFinite(saved.dx) && Number.isFinite(saved.time) && saved.time >= 0 &&
           Number.isInteger(saved.deaths) && saved.deaths >= 0 && Array.isArray(saved.stars)) {
         this.time = saved.time;
-        this.deaths = saved.deaths;
+        // Older saves had unlimited revives. Keep the checkpoint, with no extra lives.
+        this.deaths = Math.min(saved.deaths, MAX_REVIVES);
         this.setCheckpoint(saved.i, saved.dx, saved.dir === -1 ? -1 : 1);
         this.stars.forEach((star,n) => { star.got = saved.stars[n] === true; });
         this.collected = this.stars.filter(s=>s.got).length;
@@ -114,13 +115,21 @@
       this.grace = .09;
       this.buffer = 0;
     }
+    get hearts() {
+      return MAX_REVIVES - this.deaths;
+    }
     die() {
+      if (!this.hearts) {
+        this.failed = true;
+        this.event("fail", this.p);
+        return;
+      }
       this.deaths++;
       this.respawn = .42;
       this.event("die", this.p);
     }
     step(axis, jump) {
-      if (this.won) return;
+      if (this.won || this.failed) return;
       if (axis || jump) this.started = true;
       if (!this.started) return;
       this.time += STEP;
@@ -198,7 +207,7 @@
       }
     }
   }
-  const api = {W,H,STEP,levels,World};
+  const api = {W,H,STEP,MAX_REVIVES,levels,World};
   if (typeof module !== "undefined") module.exports = api;
   else root.Game = api;
 })(globalThis);

@@ -36,8 +36,20 @@ button:focus-visible{outline:2px solid #9af5ed;outline-offset:3px}
 @container (max-width:345px){
   #name{display:none}
 }
-#stars{position:absolute;left:50%;transform:translateX(-50%);padding:0 .96em;gap:.65em}
-#stars svg{width:1.38em;height:1.38em;fill:#4a4970;filter:drop-shadow(0 2px 0 #050629)}
+.meters,#hearts,#stars{display:flex;align-items:center;gap:.48em}
+.meters{position:absolute;left:50%;transform:translateX(-50%);padding:0 .85em;gap:.8em}
+#hearts{padding-right:.8em;border-right:1px solid #ffffff40}
+.meters svg{width:1.38em;height:1.38em;fill:#4a4970;filter:drop-shadow(0 2px 0 #050629)}
+#hearts .full{fill:#ff5267;filter:drop-shadow(0 2px #701b4b) drop-shadow(0 0 4px #ff36564d)}
+@container (max-width:800px){
+  .meters{position:static;transform:none;padding:0 .6em;gap:.55em}
+  #hearts{padding-right:.55em}
+  #hearts,#stars{gap:.28em}
+}
+@container (max-width:375px){
+  .timer svg{display:none}
+  .meters svg{width:1.2em;height:1.2em}
+}
 #stars .got,.tip svg,.gold{fill:#ffdb62;color:#ffdb62;filter:drop-shadow(0 0 5px #ffbe3960)}
 .timing{gap:.65em}
 .timer{gap:.55em;padding:0 .83em}

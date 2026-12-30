@@ -22,6 +22,11 @@
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
     <symbol id="gem" viewBox="0 0 17 17"><path stroke="none" d="M7 0h3v3h2v2h5v4h-2v2h-2v5h-3v-2H7v2H4v-5H2V9H0V5h5V3h2z"/></symbol>
+    <symbol id="heart" viewBox="0 0 16 16">
+      <path stroke="none" d="M2 2h4v1h1v1h2V3h1V2h4v2h2v5h-2v2h-2v2h-2v2H6v-2H4v-2H2V9H0V4h2z"/>
+      <path fill="#fff" opacity=".6" stroke="none" d="M3 4h3v1H4v2H2V5h1z"/>
+      <path fill="#530d36" opacity=".32" stroke="none" d="M14 5h2v4h-2v2h-2v2h-2v2H6v-2h3v-2h2V9h2V7h1z"/>
+    </symbol>
   </svg>
   <main id="game">
     <header>
@@ -43,8 +48,13 @@
             <span role="status" id="mode">简单模式</span>
           </span>
         </div>
-        <div id="stars" role="img">
-          <svg><use href="#gem"/></svg><svg><use href="#gem"/></svg><svg><use href="#gem"/></svg>
+        <div class="meters">
+          <div id="hearts" role="img" title="剩余复活机会">
+            <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
+          </div>
+          <div id="stars" role="img">
+            <svg><use href="#gem"/></svg><svg><use href="#gem"/></svg><svg><use href="#gem"/></svg>
+          </div>
         </div>
         <div class="timing">
           <div class="timer"><svg><use href="#clock"/></svg><time>00:00</time></div>
