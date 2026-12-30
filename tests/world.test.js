@@ -169,9 +169,31 @@ test("折返时以最近一次安全落地为准，触刺不会覆盖存档",()=
   assert.equal(w.deaths,2);
 });
 
+test("漂流岛中央平台只上下移动，星星和站立的角色一起升降",()=>{
+  const w=new World(3);
+  const {x,y}=w.platforms[2];
+  const star=w.stars.find(s=>s.i===2);
+  w.setCheckpoint(2,13,1);
+  w.spawn();
+  w.started=true;
+  // Check the low point, midpoint, high point and full return.
+  for(const offset of [20,0,-20,0]){
+    const ticks=Math.round(1.2/STEP);
+    for(let tick=0;tick<ticks;tick++){
+      w.step(0,false);
+      const island=w.platforms[2];
+      assert.equal(island.x,x);
+      assert.equal(w.p.ground,2);
+      assert.equal(w.p.y,island.y);
+      assert.equal(star.y,island.y-19);
+    }
+    assert.ok(Math.abs(w.platforms[2].y-y-offset)<1e-6);
+  }
+});
+
 test("水平和垂直浮岛在复活时仍可接住角色，刷新后可继续",()=>{
   const w=new World(3);
-  for(const i of [1,3]){
+  for(const i of [1,2,3]){
     land(w,i,24);
     fall(w);
     const a=w.platforms[i];
