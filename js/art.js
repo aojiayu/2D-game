@@ -390,24 +390,7 @@
       c.globalAlpha=1;
     }
     w.platforms.forEach((a,i)=>{
-      const [x,y,width,motion]=w.level.land[i];
-      if(motion){
-        const [dx,dy]=motion;
-        const range=dx||dy;
-        for(let j=-range;j<=range;j+=5){
-          rect(x+width/2+(dx?j:0),y+7+(dy?j:0),2,2,"#9cf3e798");
-        }
-      }
       c.drawImage(tiles[i],round(a.x),round(a.y)-10);
-      if(motion){
-        const cx=a.x+width/2,cy=a.y+12;
-        for(const dir of [-1,1]){
-          for(let j=-2;j<=2;j++){
-            const offset=dir*(6-abs(j));
-            rect(cx+(motion[0]?offset:j),cy+(motion[0]?j:offset),2,2,"#78ffdb");
-          }
-        }
-      }
     });
     if(w.index===0)sign(76,w.platforms[0].y);
     if(w.index===5||w.index===7)sign(w.platforms[4].x+w.platforms[4].w-11,w.platforms[4].y,-1);
