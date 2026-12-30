@@ -19,6 +19,7 @@
   };
   const pad = n => String(n).padStart(2,"0");
   const clock = time => pad(Math.floor(time/60))+":"+pad(Math.floor(time%60));
+  const record = time => clock(time)+"."+pad(Math.floor(time*100)%100);
   const unlocked = () => Math.min(levels.length-1,best.filter(Boolean).length);
   let ctx;
   function tone(hz,end,len,type="sine") {
@@ -111,7 +112,7 @@
     $("choices").replaceChildren();
     $("choices").className="";
     const i=world.index;
-    $("tag").textContent="LEVEL "+pad(i+1)+" / 08";
+    $("tag").textContent="LEVEL "+pad(i+1)+" / "+pad(levels.length);
     if(kind==="map") {
       $("tag").textContent="STAR ISLES";
       $("title").textContent="选择关卡";
@@ -119,7 +120,7 @@
       levels.forEach((level,n)=>{
         const b=choice("",()=>start(n),i===n?"current":"");
         b.disabled=n>unlocked();
-        const info=best[n]?clock(best[n]):b.disabled?'<svg aria-label="未解锁"><use href="#lock"/></svg>':"已解锁";
+        const info=best[n]?record(best[n]):b.disabled?'<svg aria-label="未解锁"><use href="#lock"/></svg>':"已解锁";
         b.innerHTML="<strong>"+pad(n+1)+"</strong><span>"+level.name+"</span><small>"+info+"</small>";
       });
     } else if(kind==="pause"){
@@ -132,7 +133,7 @@
       $("title").textContent=last?"逃亡成功！":"关卡完成！";
       if(last)$("tag").textContent="★  24 / 24  ★";
       const line=document.createElement("p");
-      line.textContent="用时 "+clock(world.time)+"　最佳 "+clock(best[i])+"　复活 "+world.deaths+" 次";
+      line.textContent="用时 "+record(world.time)+"　最佳 "+record(best[i])+"　复活 "+world.deaths+" 次";
       $("choices").append(line);
       choice(last?"从头再玩":"下一关",()=>start(last?0:i+1),"primary");
       choice("再玩一次",()=>start(i));
