@@ -57,7 +57,7 @@ for (const [index,level] of levels.entries()) {
   });
 }
 
-test("复杂模式忽略旧存档，落地不存档，失误清空三星并回本关起始岛",()=>{
+test("复杂模式只有一条命，首次坠落立即失败，重试从本关起始岛重新集星",()=>{
   for(const [index,level] of hardLevels.entries()){
     const easy=new World(index);
     land(easy,1,20);
@@ -66,23 +66,40 @@ test("复杂模式忽略旧存档，落地不存档，失误清空三星并回�
     assert.equal(world.p.ground,0);
     assert.equal(world.time,0);
     assert.equal(world.collected,0);
-    for(const remaining of [2,1,0]){
-      for(const [i,dx] of level.stars)land(world,i,dx);
-      assert.equal(world.collected,3);
-      assert.equal(world.snapshot(),null);
-      const time=world.time;
-      fall(world);
-      assert.equal(world.hearts,remaining);
-      assert.equal(world.p.ground,0);
-      assert.equal(world.p.x,40);
-      assert.ok(world.time>time);
-      assert.equal(world.collected,0);
-      assert.ok(world.stars.every(star=>!star.got));
-    }
+    assert.equal(world.hearts,1);
+    for(const [i,dx] of level.stars)land(world,i,dx);
+    assert.equal(world.collected,3);
+    assert.equal(world.snapshot(),null);
     assert.ok(!events.includes("checkpoint"));
     Object.assign(world.p,{ground:-1,y:300});
     world.step(0,false);
     assert.equal(world.failed,true);
+    assert.equal(world.hearts,0);
+    assert.equal(world.respawn,0);
+    const time=world.time;
+    for(let i=0;i<120;i++)world.step(1,true);
+    assert.equal(world.time,time);
+    assert.equal(events.filter(e=>e==="fail").length,1);
+    assert.ok(!events.includes("restore"));
+    const retry=new World(index,undefined,null,"hard");
+    assert.equal(retry.p.ground,0);
+    assert.equal(retry.p.x,40);
+    assert.equal(retry.hearts,1);
+    assert.equal(retry.time,0);
+    assert.equal(retry.collected,0);
+    assert.ok(retry.stars.every(star=>!star.got));
+  }
+});
+
+test("复杂模式触刺或碰到火球直接失败",()=>{
+  for(const index of [1,4]){
+    const w=new World(index,undefined,null,"hard");
+    const hazard=w.spikes[0] || w.fire[0];
+    Object.assign(w.p,{x:hazard.x+4,y:hazard.y,ground:-1});
+    w.step(1,false);
+    assert.equal(w.failed,true);
+    assert.equal(w.hearts,0);
+    assert.equal(w.respawn,0);
   }
 });
 

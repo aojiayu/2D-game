@@ -176,19 +176,16 @@
       this.buffer = 0;
     }
     get hearts() {
+      if (this.mode === "hard") return this.failed ? 0 : 1;
       return MAX_REVIVES - this.deaths;
     }
     die() {
-      if (!this.hearts) {
+      if (this.mode === "hard" || !this.hearts) {
         this.failed = true;
         this.event("fail", this.p);
         return;
       }
       this.deaths++;
-      if (this.mode === "hard") {
-        this.collected = 0;
-        for (const star of this.stars) star.got = false;
-      }
       this.respawn = .42;
       this.event("die", this.p);
     }

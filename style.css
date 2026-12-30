@@ -40,7 +40,8 @@ button:focus-visible{outline:2px solid #9af5ed;outline-offset:3px}
 #cards b{background:var(--accent);color:#15172c;font-size:1.55cqw;display:flex;align-items:center;justify-content:center;gap:.6em;line-height:2.55;width:86%;border-radius:.7cqw;margin-top:1.6cqw;box-shadow:0 .25cqw #05062277}
 #cards svg,#modeNote svg{height:1em;width:1em}
 #modeNote{display:flex;align-items:center;gap:.65em;font-size:1.4cqw;margin:2.2cqw 0 0;color:#eeeaff;text-shadow:0 1px 3px #151336}
-#modeNote svg{fill:#ff5b72}
+#modeNote svg{fill:#ffdb62}
+#stage[data-mode="hard"] #hearts svg:not(:first-child){display:none}
 #stage[data-mode="hard"] .mode{color:#ffb385}
 #view{width:100%;height:auto}
 .hud{position:absolute;inset:3.6% 2% auto;pointer-events:none;font-size:clamp(12px,1.45cqw,17px)}

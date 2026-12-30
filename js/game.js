@@ -20,9 +20,15 @@
     return scores;
   }
   const records={easy:readScores(data?.best),hard:readScores(data?.hardBest)};
+  // Only record failed attempts, never a position or a partial run in hard mode.
+  const streaks=levels.map((_,i)=>{
+    const entry=data?.streaks?.[i];
+    return {losses:Number.isSafeInteger(entry?.losses) && entry.losses>0 ? entry.losses : 0,
+            shown:entry?.shown===true};
+  });
   const save = () => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({best:records.easy,hardBest:records.hard,sound,easySave}));
+      localStorage.setItem(storageKey, JSON.stringify({best:records.easy,hardBest:records.hard,sound,easySave,streaks}));
     } catch {}
   };
   const pad = n => String(n).padStart(2,"0");
@@ -120,10 +126,15 @@
     $("hint").textContent=world.level.hint;
     $("notice").textContent="";
     toast=0;
+    if(mode==="hard" && streaks[i].losses===3 && !streaks[i].shown){
+      streaks[i].shown=true;
+      save();
+      notify("三次挑战失败啦～难道这就是你的极限？😜",5);
+    }
     timer.textContent=clock(world.time);
     $("mode").textContent=modeName();
     $("stage").dataset.mode=mode;
-    $("mode").parentElement.title=mode==="easy"?"简单模式 · 每次落地自动存档":"复杂模式 · 失误后回起始岛重新集星";
+    $("mode").parentElement.title=mode==="easy"?"简单模式 · 每次落地自动存档":"复杂模式 · 一条命，不存档，失败后重试本关";
     statusTime=0;
     if(resume && world.time>0)checkpointStatus("已读档");
     updateStars();
@@ -133,15 +144,16 @@
   function updateHearts(){
     const row=$("hearts");
     [...row.children].forEach((heart,i)=>heart.classList.toggle("full",i<world.hearts));
-    row.setAttribute("aria-label","剩余复活机会 "+world.hearts+" / "+MAX_REVIVES);
+    row.title=mode==="hard"?"剩余生命 "+world.hearts+" / 1":"剩余复活机会 "+world.hearts+" / "+MAX_REVIVES;
+    row.setAttribute("aria-label",row.title);
   }
   function updateStars(){
     [...$("stars").children].forEach((s,i)=>s.classList.toggle("got",i<world.collected));
     $("stars").setAttribute("aria-label","已收集 "+world.collected+" / 3 颗星星");
   }
-  function notify(msg){
+  function notify(msg,duration=1.75){
     $("notice").textContent=msg;
-    toast=1.75;
+    toast=duration;
   }
   function burst(pos,color,count,speed) {
     for(let i=0;i<count;i++){
@@ -155,8 +167,7 @@
       saveRun();
       checkpointStatus("已存档");
     } else if(type==="restore"){
-      if(mode==="easy")checkpointStatus("已复活");
-      else notify("回到起始岛，重新收集三颗星");
+      checkpointStatus("已复活");
       if(!world.hearts)notify("最后一次复活，下次失误需重试本关");
       burst(pos,"#7affdc",12,34);
     } else if(type==="star"){
@@ -176,6 +187,10 @@
       burst(pos,"#ffa78a",24,67);
     } else if(type==="fail"){
       if(mode==="easy")easySave=null;
+      else streaks[world.index].losses++;
+      updateHearts();
+      $("notice").textContent="";
+      toast=0;
       save();
       tone(330,42,.8,"triangle");
       show("fail");
@@ -185,6 +200,7 @@
       const best=records[mode];
       best[i]=Math.min(best[i]||Infinity,world.time);
       if(mode==="easy")easySave=null;
+      else streaks[i]={losses:0,shown:false};
       save();
       show("win");
     } else {
@@ -224,7 +240,7 @@
     } else if(kind==="pause"){
       $("title").textContent="游戏暂停";
       const rule=document.createElement("p");
-      rule.textContent=(mode==="easy"?"台阶存档":"失误回起始岛")+" · 剩余 "+world.hearts+" 次复活机会";
+      rule.textContent=mode==="easy"?"台阶存档 · 剩余 "+world.hearts+" 次复活机会":"一条命 · 不存档 · 失败后重试本关";
       $("choices").append(rule);
       choice("继续游戏",dismiss,"primary");
       choice("重新开始",()=>start(i));
@@ -233,7 +249,7 @@
     } else if(kind==="fail"){
       $("title").textContent="挑战失败";
       const line=document.createElement("p");
-      line.textContent="复活机会已用完，重试后恢复 "+MAX_REVIVES+" 颗心";
+      line.textContent=mode==="hard"?"本关只有一条命，重试从起始岛出发":"复活机会已用完，重试后恢复 "+MAX_REVIVES+" 颗心";
       $("choices").append(line);
       choice("重试本关",()=>start(i),"primary");
       choice("选择关卡",()=>show("map"));
@@ -242,7 +258,7 @@
       $("title").textContent=last?"逃亡成功！":"关卡完成！";
       if(last)$("tag").textContent="★  24 / 24  ★";
       const line=document.createElement("p");
-      line.textContent="用时 "+record(world.time)+"　最佳 "+record(best[i])+"　复活 "+world.deaths+" 次";
+      line.textContent="用时 "+record(world.time)+"　最佳 "+record(best[i])+(mode==="hard"?"　一命通关":"　复活 "+world.deaths+" 次");
       $("choices").append(line);
       choice(last?"从头再玩":"下一关",()=>start(last?0:i+1),"primary");
       choice("再玩一次",()=>start(i));
