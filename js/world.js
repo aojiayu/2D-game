@@ -53,15 +53,25 @@
     return {x:x+dx*phase, y:y+dy*phase, w};
   }
   class World {
-    constructor(index = 0, event = () => {}) {
+    constructor(index = 0, event = () => {}, saved = null) {
       this.index = index;
       this.level = levels[index];
       this.event = event;
       this.time = this.deaths = this.collected = 0;
       this.started = this.won = false;
       this.respawn = 0;
-      this.platforms = this.level.land.map(p => moving(p,0));
       this.stars = this.level.stars.map(([i,dx]) => ({i,dx,got:false}));
+      this.checkpoint = {i:0, dx:40, dir:1};
+      if (saved?.index === index && Number.isInteger(saved.i) && this.level.land[saved.i] &&
+          Number.isFinite(saved.dx) && Number.isFinite(saved.time) && saved.time >= 0 &&
+          Number.isInteger(saved.deaths) && saved.deaths >= 0 && Array.isArray(saved.stars)) {
+        this.time = saved.time;
+        this.deaths = saved.deaths;
+        this.setCheckpoint(saved.i, saved.dx, saved.dir === -1 ? -1 : 1);
+        this.stars.forEach((star,n) => { star.got = saved.stars[n] === true; });
+        this.collected = this.stars.filter(s=>s.got).length;
+      }
+      this.platforms = this.level.land.map(p => moving(p,this.time));
       this.hazards();
       const goal = this.platforms.at(-1);
       this.goal = {x:goal.x+goal.w/2, y:goal.y};
@@ -79,8 +89,28 @@
         star.y = a.y-19;
       }
     }
+    // Store a position on the island, never the island's old screen coordinates.
+    setCheckpoint(i, dx, dir) {
+      const [left,,width,motion] = this.level.land[i];
+      const reach = Math.abs(motion?.[0] || 0);
+      let nearest = null;
+      for (let x=6; x<=width-6; x++) {
+        if (this.level.spikes?.some(([j,start,w])=>i===j && x>start-6 && x<start+w+6)) continue;
+        if (this.level.fire?.some(([fx,,travel])=>Math.abs(fx-left-x)<14+reach+Math.abs(travel))) continue;
+        // Prefer some runway on both sides, even after a last-pixel landing.
+        const score = Math.abs(x-dx) + 2*Math.max(0,13-x,x-width+13);
+        if (!nearest || score<nearest.score) nearest = {x,score};
+      }
+      if (nearest) this.checkpoint = {i,dx:nearest.x,dir};
+    }
+    snapshot() {
+      return {...this.checkpoint, index:this.index, time:this.time, deaths:this.deaths,
+              stars:this.stars.map(s=>s.got)};
+    }
     spawn() {
-      this.p = {x:40, y:this.platforms[0].y, vx:0, vy:0, dir:1, ground:0, jumps:0};
+      const {i,dx,dir} = this.checkpoint;
+      const a = this.platforms[i];
+      this.p = {x:a.x+dx, y:a.y, vx:0, vy:0, dir, ground:i, jumps:0};
       this.grace = .09;
       this.buffer = 0;
     }
@@ -106,9 +136,13 @@
       this.hazards();
       if (this.respawn > 0) {
         this.respawn -= STEP;
-        if (this.respawn <= 0) this.spawn();
+        if (this.respawn <= 0) {
+          this.spawn();
+          this.event("restore",this.p);
+        }
         return;
       }
+      const previousGround = p.ground;
       if (jump) this.buffer = .11;
       if (p.ground >= 0) this.grace = .09;
       else this.grace -= STEP;
@@ -145,6 +179,11 @@
           this.fire.some(a=>Math.hypot(a.x-p.x,a.y-p.y+8)<11)) {
         this.die();
         return;
+      }
+      // Update only after the landing survives collision checks.
+      if (p.ground>=0 && p.ground!==previousGround) {
+        this.setCheckpoint(p.ground,p.x-this.platforms[p.ground].x,p.dir);
+        this.event("checkpoint",p);
       }
       for (const star of this.stars) {
         if (!star.got && Math.abs(star.x-p.x)<10 && Math.abs(star.y-p.y+9)<14) {

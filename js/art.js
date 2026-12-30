@@ -266,23 +266,41 @@
     sky=layer(W,H,()=>background(world.index));
     tiles=world.platforms.map(({x,w},i)=>layer(w,200,()=>island(w,i===0||x+w===W)));
   }
-  const cat=[
-    "..oo.......oo...",
-    "..owo.....owo...",
-    "..opwooooowpo...",
-    "..owwwwwwwwwo...",
-    ".owwwwwwwwwwwo..",
-    ".owwwwwowwwowo..",
-    ".owwwwwowwwowo..",
-    ".owwwwppwwwwwo..",
-    "..oswwwwwwwwso..",
-    "...orrraarrro...",
-    "...odrrrrrro....",
-    "...owwwwwwso....",
-    "..oswwwwwwswo...",
-    "..oswwwwwssoo..."
+  const monkey=[
+    "........oo...........",
+    "......oohbooo........",
+    ".....ohhhhhhboo......",
+    "....ohhbbbbbbbbo.....",
+    "....ohbfffbbfffbo....",
+    ".ooobbffffffffffbooo.",
+    "ohhhbbfffoffffofbbhho",
+    "ohppsbfffoffffofbsppo",
+    "ohppsbpffffffffffbppo",
+    ".obbbsfffffooffffbbo.",
+    "..ooosffffffffffsoo..",
+    "......osffsooofso....",
+    ".....oodssssssdo.....",
+    "....orrrrrraarrro....",
+    "....odddrrrrrrdo.....",
+    ".....osbbdrrdbbo.....",
+    "....ohbbffrdffbho....",
+    "....offbfffffbffo....",
+    ".....oosbbbbboo......",
+    "......obboobbo......."
   ];
-  const fur={o:"#1a1635",s:"#aba4d9",w:"#fffbe7",p:"#ff9980",r:"#f04c35",a:"#ffb445",d:"#ab2741"};
+  const tail=[
+    "..ooooo......",
+    ".ohhhhbo.....",
+    "ohboooobo....",
+    "obo..oobo....",
+    "obo..obbo....",
+    "obo...oo...oo",
+    ".obo......obo",
+    "..obboooobbo.",
+    "...obbbbbbo..",
+    "....oooooo..."
+  ];
+  const fur={o:"#24142b",h:"#ec9846",b:"#a85428",s:"#884023",f:"#ffda97",p:"#ff9873",r:"#ff242f",a:"#ff8663",d:"#b50f36"};
   function player(p,t,ready){
     const x=round(p.x),y=round(p.y);
     const run=abs(p.vx)>10;
@@ -292,19 +310,24 @@
     c.scale(p.dir,1);
     if(p.ground>=0)rect(-7,-1,14,2,"#1e183965");
     const dy=f===1?-1:0;
-    for(let i=0;i<8;i++){
-      const h=round(sin(i*.64-t*10)*(run?1:1.5));
-      rect(-4-i,-7+h+dy,1,3,"#9e2542");
-      rect(-4-i,-8+h+dy,1,2,"#ff6545");
+    sprite(tail,fur,-17,-10+dy+round(sin(t*5)));
+    for(let i=0;i<13;i++){
+      const h=round(sin(i*.44-t*9)*1.25-i*.46);
+      rect(-4-i,-9+h+dy,1,4,fur.d);
+      rect(-4-i,-9+h+dy,1,i===12?1:3,fur.r);
+      if(i<10)rect(-4-i,-9+h+dy,1,1,"#ff6753");
     }
-    const rows=cat.slice();
-    if(!run && t%4>3.83)rows[5]=rows[4];
-    sprite(rows,fur,-7,-16+dy);
-    const feet=f===0?["..oswwo.owwo....","..ooooo.oooo...."]:f===1?[".oswwo...owwwo..",".ooooo...ooooo.."]:["..oswo....owwo..","..ooo......oo..."];
+    sprite(monkey,fur,-10,-22+dy);
+    if(!run && t%4>3.83){
+      rect(-1,-16,6,1,fur.f);
+      rect(-2,-15,2,1,fur.o);
+      rect(3,-15,2,1,fur.o);
+    }
+    const feet=f===0?["..offfo.offfo..","..ooooo.ooooo.."]:f===1?[".offfo...offfo.",".ooooo...ooooo."]:[".offfo...offfo.",".oooo.....oooo."];
     sprite(feet,fur,-7,-2+dy);
     c.restore();
     if(ready){
-      const h=y-28+round(1.5*sin(t*4));
+      const h=y-33+round(1.5*sin(t*4));
       rect(x-3,h,7,2,"#ffdf7d");
       rect(x-2,h+2,5,1,"#ffdf7d");
       rect(x-1,h+3,3,1,"#ffdf7d");

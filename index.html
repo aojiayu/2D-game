@@ -35,9 +35,14 @@
       </nav>
     </header>
     <section id="stage" aria-label="游戏画面">
-      <canvas id="view" width="480" height="248" aria-label="用方向键移动小猫，按空格跳跃，集齐星星后进入星门"></canvas>
+      <canvas id="view" width="480" height="248" aria-label="用方向键移动戴红领巾的小猴子，按空格跳跃，集齐星星后进入星门。简单模式下落地自动存档。"></canvas>
       <div class="hud">
-        <div class="level"><b id="num"></b><span id="name"></span></div>
+        <div class="level"><b id="num"></b><span id="name"></span>
+          <span class="mode" title="简单模式 · 每次落地自动存档">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 18V3m0 1c4-4 7 3 13-1v9c-6 4-9-3-13 1"/></svg>
+            <span role="status" id="mode">简单模式</span>
+          </span>
+        </div>
         <div id="stars" role="img">
           <svg><use href="#gem"/></svg><svg><use href="#gem"/></svg><svg><use href="#gem"/></svg>
         </div>

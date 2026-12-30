@@ -4,10 +4,11 @@
   const $ = id => document.getElementById(id);
   const storageKey = "star-isles.v1";
   const best = Array(levels.length).fill(null);
-  let sound = true;
+  let sound = true, easySave = null;
   try {
     const data = JSON.parse(localStorage.getItem(storageKey));
     sound = data?.sound !== false;
+    easySave = data?.easySave ?? null;
     for(let i=0;i<best.length;i++){
       const score=data?.best?.[i];
       if(!Number.isFinite(score) || score<=0)break;
@@ -15,7 +16,7 @@
     }
   } catch {}
   const save = () => {
-    try { localStorage.setItem(storageKey, JSON.stringify({best,sound})); } catch {}
+    try { localStorage.setItem(storageKey, JSON.stringify({best,sound,easySave})); } catch {}
   };
   const pad = n => String(n).padStart(2,"0");
   const clock = time => pad(Math.floor(time/60))+":"+pad(Math.floor(time%60));
@@ -45,19 +46,35 @@
     held.clear();touches.clear();jump=false;
     document.querySelectorAll(".pressed").forEach(b=>b.classList.remove("pressed"));
   }
-  function start(i){
+  function checkpointStatus(text) {
+    $("mode").textContent=text;
+    statusTime=1.2;
+  }
+  let statusTime=0;
+  function saveRun(){
+    easySave=world.snapshot();
+    save();
+  }
+  function start(i,resume=null){
     clearInput();
     menu=previous="";
     $("overlay").hidden=true;
     particles=[];
-    world=new World(i,effect);
+    world=new World(i,effect,resume);
+    if(!resume && easySave){
+      easySave=null;
+      save();
+    }
     Art.prepare(world);
     $("num").textContent=pad(i+1);
     $("name").textContent=world.level.name;
     $("hint").textContent=world.level.hint;
     $("notice").textContent="";
     toast=0;
-    timer.textContent=clock(0);
+    timer.textContent=clock(world.time);
+    $("mode").textContent="简单模式";
+    statusTime=0;
+    if(resume && world.time>0)checkpointStatus("已读档");
     updateStars();
     Art.paint(world,0,particles);
   }
@@ -77,18 +94,28 @@
     }
   }
   function effect(type,pos){
-    if(type==="star"){
+    if(type==="checkpoint"){
+      saveRun();
+      checkpointStatus("已存档");
+    } else if(type==="restore"){
+      checkpointStatus("已复活");
+      burst(pos,"#7affdc",12,34);
+    } else if(type==="star"){
+      saveRun();
       tone(790,1580,.24);
       burst(pos,"#fff28a",17,44);
       updateStars();
       if(world.collected===3)notify("星门已开启！");
     } else if(type==="die"){
+      clearInput();
+      saveRun();
       tone(265,51,.36,"triangle");
       burst(pos,"#ffa78a",24,67);
     } else if(type==="win"){
       tone(550,2210,.6);
       const i=world.index;
       best[i]=Math.min(best[i]||Infinity,world.time);
+      easySave=null;
       save();
       show("win");
     } else {
@@ -114,7 +141,7 @@
     const i=world.index;
     $("tag").textContent="LEVEL "+pad(i+1)+" / "+pad(levels.length);
     if(kind==="map") {
-      $("tag").textContent="STAR ISLES";
+      $("tag").textContent="简单模式 · 落地自动存档";
       $("title").textContent="选择关卡";
       $("choices").className="map";
       levels.forEach((level,n)=>{
@@ -125,6 +152,9 @@
       });
     } else if(kind==="pause"){
       $("title").textContent="游戏暂停";
+      const rule=document.createElement("p");
+      rule.textContent="简单模式 · 失足后回到上一个台阶";
+      $("choices").append(rule);
       choice("继续游戏",dismiss,"primary");
       choice("重新开始",()=>start(i));
       choice("选择关卡",()=>show("map"));
@@ -233,6 +263,9 @@
     clearInput();
     if(world.started && !menu)show("pause");
   });
+  window.addEventListener("pagehide",()=>{
+    if(world.started && !world.won)saveRun();
+  });
   let last=performance.now(),remainder=0;
   function frame(now) {
     const dt=Math.min(.1,(now-last)/1000);
@@ -248,6 +281,7 @@
         remainder-=STEP;
       }
       if(toast>0 && (toast-=dt)<=0)$("notice").textContent="";
+      if(statusTime>0 && (statusTime-=dt)<=0)$("mode").textContent="简单模式";
       if(world.started && world.collected<3 && Math.abs(world.p.x-world.goal.x)<13 &&
         Math.abs(world.p.y-world.goal.y)<18 && toast<=0)notify("还差 "+(3-world.collected)+" 颗星星");
       if(timer.textContent!==clock(world.time))timer.textContent=clock(world.time);
@@ -259,6 +293,8 @@
     }
     requestAnimationFrame(frame);
   }
-  start(unlocked());
+  if(Number.isInteger(easySave?.index) && easySave.index>=0 && easySave.index<=unlocked()){
+    start(easySave.index,easySave);
+  } else start(unlocked());
   requestAnimationFrame(frame);
 })();

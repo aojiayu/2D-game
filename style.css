@@ -25,6 +25,17 @@ button:focus-visible{outline:2px solid #9af5ed;outline-offset:3px}
 .hud>div:not(.timing),.timer,#hold{border-radius:.7em;background:#0d0f2cbd;border:1px solid #ebeaff30;box-shadow:0 2px 0 #0c0b2530;height:2.56em}
 .level{gap:.7em;padding:0 .93em 0 .43em;letter-spacing:.045em;font-weight:600}
 .level b{color:#191439;background:#a69aff;font:bold 1.02em Consolas,monospace;padding:.2em .46em;border-radius:.32em}
+.mode{display:flex;align-items:center;gap:.3em;padding-left:.7em;border-left:1px solid #ffffff40;color:#7ff1ce;font-size:.88em}
+.mode svg{width:1.15em;height:1.15em}
+#mode{min-width:4.25em;text-align:center}
+@container (max-width:435px){
+  .level{gap:.4em;padding-right:.5em}
+  .mode{padding-left:.4em}
+  .mode svg{display:none}
+}
+@container (max-width:345px){
+  #name{display:none}
+}
 #stars{position:absolute;left:50%;transform:translateX(-50%);padding:0 .96em;gap:.65em}
 #stars svg{width:1.38em;height:1.38em;fill:#4a4970;filter:drop-shadow(0 2px 0 #050629)}
 #stars .got,.tip svg,.gold{fill:#ffdb62;color:#ffdb62;filter:drop-shadow(0 0 5px #ffbe3960)}
@@ -99,6 +110,7 @@ h2{margin:.25em 0 .7em;font-size:1.7em;letter-spacing:.05em}
   #game header{position:absolute;left:1%;bottom:2%;z-index:2;margin:0;width:auto}
   #game .brand,.keys,.tip{display:none}
   #game footer{position:absolute;bottom:2%;right:1%;width:60%;margin:0}
+  #game:has(#overlay:not([hidden])) footer{visibility:hidden}
   #game #stage{width:100%}
   #game{position:relative}
   nav button,#touch button{height:35px;opacity:.83}
