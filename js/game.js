@@ -3,6 +3,7 @@
   const {World,STEP,MAX_REVIVES,levels} = Game;
   const $ = id => document.getElementById(id);
   const storageKey = "star-isles.v1";
+  const retryMessage = "难道这就是你的极限？😜";
   let mode="easy";
   const modeName=()=>mode==="easy"?"简单模式":"复杂模式";
   let data;
@@ -23,12 +24,16 @@
   function readStreaks(saved){
     return levels.map((_,i)=>{
       const entry=saved?.[i];
-      return {losses:Number.isSafeInteger(entry?.losses) && entry.losses>0 ? entry.losses : 0,
-              shown:entry?.shown===true};
+      const losses=Number.isSafeInteger(entry?.losses) && entry.losses>0 ? entry.losses : 0;
+      // Older saves marked a prompt shown even if the player never moved.
+      return {losses,promptedAt:entry?.promptedAt===losses ? losses : 0};
     });
   }
   // Keep the original hard-mode storage key for existing players.
   const streaks={easy:readStreaks(data?.easyStreaks),hard:readStreaks(data?.streaks)};
+  function retryDue({losses,promptedAt}){
+    return losses>0 && losses%3===0 && promptedAt!==losses;
+  }
   const save = () => {
     try {
       localStorage.setItem(storageKey, JSON.stringify({best:records.easy,hardBest:records.hard,
@@ -130,14 +135,8 @@
     $("num").textContent=pad(i+1);
     $("name").textContent=world.level.name;
     $("hint").textContent=world.level.hint;
-    $("notice").textContent="";
-    toast=0;
-    const streak=streaks[mode][i];
-    if(!resume && streak.losses===3 && !streak.shown){
-      streak.shown=true;
-      save();
-      notify("难道这就是你的极限？😜",5);
-    }
+    if(!resume && retryDue(streaks[mode][i]))notify(retryMessage,5);
+    else notify("");
     timer.textContent=clock(world.time);
     $("mode").textContent=modeName();
     $("stage").dataset.mode=mode;
@@ -159,8 +158,9 @@
     $("stars").setAttribute("aria-label","已收集 "+world.collected+" / 3 颗星星");
   }
   function notify(msg,duration=1.75){
+    $("notice").classList.toggle("challenge",msg===retryMessage);
     $("notice").textContent=msg;
-    toast=duration;
+    toast=msg ? duration : 0;
   }
   function burst(pos,color,count,speed) {
     for(let i=0;i<count;i++){
@@ -185,8 +185,7 @@
       if(world.collected===3)notify(world.gateVisible?"星门已开启！":"已集齐三颗星，等终点岛出现！");
     } else if(type==="die"){
       clearInput();
-      $("notice").textContent="";
-      toast=0;
+      notify("");
       updateHearts();
       updateStars();
       saveRun();
@@ -196,8 +195,7 @@
       if(mode==="easy")easySave=null;
       streaks[mode][world.index].losses++;
       updateHearts();
-      $("notice").textContent="";
-      toast=0;
+      notify("");
       save();
       tone(330,42,.8,"triangle");
       show("fail");
@@ -207,7 +205,7 @@
       const best=records[mode];
       best[i]=Math.min(best[i]||Infinity,world.time);
       if(mode==="easy")easySave=null;
-      streaks[mode][i]={losses:0,shown:false};
+      streaks[mode][i]={losses:0,promptedAt:0};
       save();
       show("win");
     } else {
@@ -387,12 +385,19 @@
       remainder+=dt;
       const down=k=>held.has(k);
       const axis=Number(right.some(down))-Number(left.some(down));
+      const wasStarted=world.started;
       while(remainder>=STEP && !menu){
         world.step(axis,jump);
         jump=false;
         remainder-=STEP;
       }
-      if(toast>0 && (toast-=dt)<=0)$("notice").textContent="";
+      // Opening the level alone must not consume the fourth-attempt message.
+      if(!wasStarted && world.started && retryDue(streaks[mode][world.index])){
+        const streak=streaks[mode][world.index];
+        streak.promptedAt=streak.losses;
+        save();
+      }
+      if(world.started && toast>0 && (toast-=dt)<=0)notify("");
       if(statusTime>0 && (statusTime-=dt)<=0)$("mode").textContent=modeName();
       if(world.started && world.gateVisible && world.collected<3 && Math.abs(world.p.x-world.goal.x)<13 &&
         Math.abs(world.p.y-world.goal.y)<18 && toast<=0)notify("还差 "+(3-world.collected)+" 颗星星");
