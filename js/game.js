@@ -1,0 +1,263 @@
+(() => {
+  "use strict";
+  const {World,STEP,levels} = Game;
+  const $ = id => document.getElementById(id);
+  const storageKey = "star-isles.v1";
+  const best = Array(levels.length).fill(null);
+  let sound = true;
+  try {
+    const data = JSON.parse(localStorage.getItem(storageKey));
+    sound = data?.sound !== false;
+    for(let i=0;i<best.length;i++){
+      const score=data?.best?.[i];
+      if(!Number.isFinite(score) || score<=0)break;
+      best[i]=score;
+    }
+  } catch {}
+  const save = () => {
+    try { localStorage.setItem(storageKey, JSON.stringify({best,sound})); } catch {}
+  };
+  const pad = n => String(n).padStart(2,"0");
+  const clock = time => pad(Math.floor(time/60))+":"+pad(Math.floor(time%60));
+  const unlocked = () => Math.min(levels.length-1,best.filter(Boolean).length);
+  let ctx;
+  function tone(hz,end,len,type="sine") {
+    if(!sound || !window.AudioContext)return;
+    try {
+      ctx ||= new AudioContext();
+      if(ctx.state==="suspended")ctx.resume();
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
+      osc.type=type;
+      osc.frequency.setValueAtTime(hz,t);
+      osc.frequency.exponentialRampToValueAtTime(end,t+len);
+      gain.gain.setValueAtTime(.09,t);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+len);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);osc.stop(t+len);
+    } catch {}
+  }
+  let world,menu="",previous="",particles=[],jump=false,toast=0,animate=0;
+  const held=new Set();
+  const touches=new Map();
+  const timer=document.querySelector("time");
+  function clearInput() {
+    held.clear();touches.clear();jump=false;
+    document.querySelectorAll(".pressed").forEach(b=>b.classList.remove("pressed"));
+  }
+  function start(i){
+    clearInput();
+    menu=previous="";
+    $("overlay").hidden=true;
+    particles=[];
+    world=new World(i,effect);
+    Art.prepare(world);
+    $("num").textContent=pad(i+1);
+    $("name").textContent=world.level.name;
+    $("hint").textContent=world.level.hint;
+    $("notice").textContent="";
+    toast=0;
+    timer.textContent=clock(0);
+    updateStars();
+    Art.paint(world,0,particles);
+  }
+  function updateStars(){
+    [...$("stars").children].forEach((s,i)=>s.classList.toggle("got",i<world.collected));
+    $("stars").setAttribute("aria-label","已收集 "+world.collected+" / 3 颗星星");
+  }
+  function notify(msg){
+    $("notice").textContent=msg;
+    toast=1.75;
+  }
+  function burst(pos,color,count,speed) {
+    for(let i=0;i<count;i++){
+      const a=Math.random()*Math.PI*2,v=(.25+Math.random())*speed;
+      particles.push({x:pos.x,y:Math.min(Game.H-4,pos.y),vx:Math.cos(a)*v,vy:Math.sin(a)*v-17,
+        life:.2+Math.random()*.35,color,size:Math.random()>.5?1:2});
+    }
+  }
+  function effect(type,pos){
+    if(type==="star"){
+      tone(790,1580,.24);
+      burst(pos,"#fff28a",17,44);
+      updateStars();
+      if(world.collected===3)notify("星门已开启！");
+    } else if(type==="die"){
+      tone(265,51,.36,"triangle");
+      burst(pos,"#ffa78a",24,67);
+    } else if(type==="win"){
+      tone(550,2210,.6);
+      const i=world.index;
+      best[i]=Math.min(best[i]||Infinity,world.time);
+      save();
+      show("win");
+    } else {
+      if(type!=="land")tone(type==="jump"?290:470,820,.18,"triangle");
+      burst(pos,type==="double"?"#ffeaac":"#f1fbff",type==="double"?13:6,30);
+    }
+  }
+  function choice(label,fn,css="") {
+    const el=document.createElement("button");
+    el.className=css;
+    el.textContent=label;
+    el.onclick=()=>{el.blur();fn();};
+    $("choices").append(el);
+    return el;
+  }
+  function show(kind) {
+    clearInput();
+    previous=menu;menu=kind;
+    $("overlay").hidden=false;
+    $("back").hidden=kind==="win";
+    $("choices").replaceChildren();
+    $("choices").className="";
+    const i=world.index;
+    $("tag").textContent="LEVEL "+pad(i+1)+" / 08";
+    if(kind==="map") {
+      $("tag").textContent="STAR ISLES";
+      $("title").textContent="选择关卡";
+      $("choices").className="map";
+      levels.forEach((level,n)=>{
+        const b=choice("",()=>start(n),i===n?"current":"");
+        b.disabled=n>unlocked();
+        const info=best[n]?clock(best[n]):b.disabled?'<svg aria-label="未解锁"><use href="#lock"/></svg>':"已解锁";
+        b.innerHTML="<strong>"+pad(n+1)+"</strong><span>"+level.name+"</span><small>"+info+"</small>";
+      });
+    } else if(kind==="pause"){
+      $("title").textContent="游戏暂停";
+      choice("继续游戏",dismiss,"primary");
+      choice("重新开始",()=>start(i));
+      choice("选择关卡",()=>show("map"));
+    } else {
+      const last=i===levels.length-1;
+      $("title").textContent=last?"逃亡成功！":"关卡完成！";
+      if(last)$("tag").textContent="★  24 / 24  ★";
+      const line=document.createElement("p");
+      line.textContent="用时 "+clock(world.time)+"　最佳 "+clock(best[i])+"　复活 "+world.deaths+" 次";
+      $("choices").append(line);
+      choice(last?"从头再玩":"下一关",()=>start(last?0:i+1),"primary");
+      choice("再玩一次",()=>start(i));
+      choice("选择关卡",()=>show("map"));
+    }
+    document.activeElement.blur();
+    $("choices").querySelector(".primary,.current")?.focus({preventScroll:true});
+  }
+  function dismiss(){
+    if(menu==="win")return;
+    if(menu==="map" && (previous==="pause" || world.won))return show(world.won?"win":"pause");
+    menu=previous="";
+    $("overlay").hidden=true;
+    clearInput();
+  }
+  function pause(){
+    if(menu)dismiss();
+    else show("pause");
+  }
+  function icon(id,svg,label){
+    $(id).querySelector("use").setAttribute("href","#"+svg);
+    $(id).title=label;
+    $(id).setAttribute("aria-label",label);
+  }
+  function audioIcon(){icon("audio",sound?"sound":"mute",sound?"关闭音效":"开启音效");}
+  audioIcon();
+  $("audio").onclick=()=>{
+    sound=!sound;save();audioIcon();tone(440,880,.2);
+  };
+  $("full").onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else if($("game").classList.contains("wide"))$("game").classList.remove("wide");
+      else await $("game").requestFullscreen();
+    }catch{$("game").classList.toggle("wide");}
+    fullIcon();
+  };
+  function fullIcon(){
+    const full=document.fullscreenElement||$("game").classList.contains("wide");
+    icon("full",full?"shrink":"expand",full?"退出全屏":"全屏");
+  }
+  document.addEventListener("fullscreenchange",fullIcon);
+  $("back").onclick=dismiss;
+  $("hold").onclick=pause;
+  $("select").onclick=()=>menu==="map"?dismiss():show("map");
+  document.addEventListener("click",e=>{
+    if(e.detail && e.target.closest("button"))e.target.closest("button").blur();
+  });
+  const left=["KeyA","ArrowLeft"],right=["KeyD","ArrowRight"],up=["KeyW","Space","ArrowUp"];
+  function press(code){
+    if(menu)return;
+    if(code==="KeyR")return start(world.index);
+    if(up.includes(code))jump=true;
+    held.add(code);
+  }
+  window.addEventListener("keydown",e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==="Escape"||e.code==="KeyP"){
+      if(!e.repeat)pause();
+      return;
+    }
+    if(menu){
+      if(e.code==="Tab"){
+        const buttons=[...$("panel").querySelectorAll("button:not([hidden]):enabled")];
+        const index=buttons.indexOf(document.activeElement);
+        buttons[(index+buttons.length+(e.shiftKey?-1:1))%buttons.length].focus();
+        e.preventDefault();
+      }
+      if(e.code==="Space" && e.repeat)e.preventDefault();
+      return;
+    }
+    if(e.code==="Space" && document.activeElement.tagName==="BUTTON")return;
+    if(![...left,...right,...up,"KeyR"].includes(e.code))return;
+    e.preventDefault();
+    if(!e.repeat)press(e.code);
+  });
+  window.addEventListener("keyup",e=>held.delete(e.code));
+  for(const button of document.querySelectorAll("[data-key]")){
+    button.onpointerdown=e=>{
+      e.preventDefault();
+      if(menu)return;
+      button.setPointerCapture(e.pointerId);
+      press(button.dataset.key);
+      touches.set(e.pointerId,button);
+      button.classList.add("pressed");
+    };
+    button.onlostpointercapture=e=>{
+      touches.delete(e.pointerId);
+      if(![...touches.values()].includes(button)){
+        held.delete(button.dataset.key);
+        button.classList.remove("pressed");
+      }
+    };
+    button.oncontextmenu=e=>e.preventDefault();
+  }
+  window.addEventListener("blur",()=>{
+    clearInput();
+    if(world.started && !menu)show("pause");
+  });
+  let last=performance.now(),remainder=0;
+  function frame(now) {
+    const dt=Math.min(.1,(now-last)/1000);
+    last=now;
+    if(!menu){
+      animate+=dt;
+      remainder+=dt;
+      const down=k=>held.has(k);
+      const axis=Number(right.some(down))-Number(left.some(down));
+      while(remainder>=STEP && !menu){
+        world.step(axis,jump);
+        jump=false;
+        remainder-=STEP;
+      }
+      if(toast>0 && (toast-=dt)<=0)$("notice").textContent="";
+      if(world.started && world.collected<3 && Math.abs(world.p.x-world.goal.x)<13 &&
+        Math.abs(world.p.y-world.goal.y)<18 && toast<=0)notify("还差 "+(3-world.collected)+" 颗星星");
+      if(timer.textContent!==clock(world.time))timer.textContent=clock(world.time);
+      for(const a of particles){
+        a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy+=90*dt;a.life-=dt;
+      }
+      particles=particles.filter(a=>a.life>0);
+      Art.paint(world,animate,particles);
+    }
+    requestAnimationFrame(frame);
+  }
+  start(unlocked());
+  requestAnimationFrame(frame);
+})();
