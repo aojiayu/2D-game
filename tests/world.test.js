@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { World, levels, STEP } = require("../js/world");
+const { World, levels, hardLevels, STEP } = require("../js/world");
 
 // Recorded inputs only. Each segment is [ticks, horizontal axis, jump on first tick].
 const routes = [
@@ -14,10 +14,38 @@ const routes = [
   [[59,1,1],[110,1,1],[74,1,1],[43,1,1],[96,1,1],[43,1,1],[88,1,1],[43,-1,1],[94,-1,1],[59,-1,1],[132,-1,1],[77,-1,1],[98,-1,1]]
 ];
 
-levels.forEach((level,index) => {
-  test("无伤通关 " + level.name, () => {
-    const world = new World(index);
-    for(const [ticks,axis,jump] of routes[index]) {
+const longRoutes = [
+  [[43,1,1],[91,1,1],[43,1,1],[89,1,1],[2,0,0],[104,1,1],[43,1,1],[88,1,1],[127,1,1],[43,1,1],[82,1,1],[3,0,0],[43,1,1],[60,1,1],[21,0,0],[92,1,1],[22,0,0],[76,1,1]],
+  [[59,1,1],[112,1,1],[68,1,1],[88,1,1],[67,1,1],[111,1,1],[43,1,1],[88,1,1],[43,1,1],[74,1,1],[16,0,0],[108,1,1],[9,0,0],[84,1,1],[43,1,1],[63,1,1]],
+  [[43,1,1],[77,1,1],[2,0,0],[43,1,1],[55,1,1],[25,0,0],[89,1,1],[24,0,0],[43,1,1],[49,1,1],[29,0,0],[43,1,1],[73,1,1],[11,0,0],[86,1,1],[28,0,0],[68,1,1],[46,0,0],[43,1,1],[70,1,1],[10,0,0],[43,1,1],[52,1,1],[27,0,0],[78,1,1],[31,0,0],[43,1,1],[39,1,1]],
+  [[68,1,1],[87,1,1],[100,1,1],[43,1,1],[83,1,1],[18,0,0],[43,1,1],[78,1,1],[24,0,0],[109,1,1],[71,1,1],[59,1,1],[91,1,1],[109,1,1],[12,0,0],[43,1,1],[61,1,1],[3,0,0]],
+  [[43,1,1],[87,1,1],[43,1,1],[84,1,1],[6,0,0],[107,1,1],[43,1,1],[86,1,1],[43,1,1],[78,1,1],[8,0,0],[104,1,1],[11,0,0],[101,1,1],[6,0,0],[20,1,0],[43,1,1],[37,1,1],[47,0,0],[43,1,1],[62,1,1]],
+  [[43,1,1],[94,1,1],[43,1,1],[80,1,1],[19,0,0],[43,1,1],[83,1,1],[13,0,0],[108,1,1],[43,1,1],[82,1,1],[13,0,0],[103,1,1],[43,1,1],[86,1,1],[43,1,1],[97,1,1],[43,-1,1],[86,-1,1],[43,-1,1],[116,-1,1],[43,-1,1],[93,-1,1],[43,-1,1],[102,-1,1],[10,0,0],[43,-1,1],[96,-1,1],[43,-1,1],[101,-1,1],[16,0,0],[129,-1,1]],
+  [[43,1,1],[97,1,1],[6,0,0],[43,1,1],[47,1,1],[149,1,1],[59,1,1],[83,1,1],[109,1,1],[9,0,0],[59,1,1],[53,1,1],[18,0,0],[81,1,1],[28,0,0],[10,1,0],[68,1,1],[57,1,1],[6,0,0],[69,1,1]],
+  [[59,1,1],[91,1,1],[43,1,1],[61,1,1],[36,0,0],[43,1,1],[96,1,1],[110,1,1],[43,1,1],[92,1,1],[107,1,1],[43,1,1],[82,1,1],[59,1,1],[90,1,1],[43,-1,1],[90,-1,1],[59,-1,1],[103,-1,1],[10,0,0],[43,-1,1],[83,-1,1],[9,0,0],[111,-1,1],[59,-1,1],[90,-1,1],[43,-1,1],[125,-1,1],[59,-1,1],[98,-1,1]],
+];
+
+test("复杂模式每关岛屿数和水平路线长度翻倍，包括折返路段",()=>{
+  function distance(world){
+    const turn=world.platforms[world.level.turn];
+    const x=turn ? turn.x+turn.w/2 : world.goal.x;
+    return x-world.p.x+Math.abs(x-world.goal.x);
+  }
+  for(const index of levels.keys()){
+    const easy=new World(index);
+    const hard=new World(index,undefined,null,"hard");
+    assert.equal(hard.platforms.length,2*easy.platforms.length);
+    assert.equal(distance(hard),2*distance(easy));
+    assert.equal(hard.stars.length,3);
+    assert.ok(hard.width>easy.width);
+  }
+});
+
+for (const [index,level] of levels.entries()) {
+  for (const mode of ["easy","hard"]) test(mode+" 无伤通关 " + level.name, () => {
+    const world = new World(index,undefined,null,mode);
+    const input=mode==="hard"?longRoutes[index]:routes[index];
+    for(const [ticks,axis,jump] of input) {
       for(let tick=0; tick<ticks; tick++)world.step(axis, tick===0 && jump);
     }
     assert.equal(world.deaths,0);
@@ -27,6 +55,35 @@ levels.forEach((level,index) => {
     world.step(1,true);
     assert.equal(world.time,time);
   });
+}
+
+test("复杂模式忽略旧存档，落地不存档，失误清空三星并回本关起始岛",()=>{
+  for(const [index,level] of hardLevels.entries()){
+    const easy=new World(index);
+    land(easy,1,20);
+    const events=[];
+    const world=new World(index,type=>events.push(type),easy.snapshot(),"hard");
+    assert.equal(world.p.ground,0);
+    assert.equal(world.time,0);
+    assert.equal(world.collected,0);
+    for(const remaining of [2,1,0]){
+      for(const [i,dx] of level.stars)land(world,i,dx);
+      assert.equal(world.collected,3);
+      assert.equal(world.snapshot(),null);
+      const time=world.time;
+      fall(world);
+      assert.equal(world.hearts,remaining);
+      assert.equal(world.p.ground,0);
+      assert.equal(world.p.x,40);
+      assert.ok(world.time>time);
+      assert.equal(world.collected,0);
+      assert.ok(world.stars.every(star=>!star.got));
+    }
+    assert.ok(!events.includes("checkpoint"));
+    Object.assign(world.p,{ground:-1,y:300});
+    world.step(0,false);
+    assert.equal(world.failed,true);
+  }
 });
 
 test("静止时不计时，空中不能三连跳", () => {

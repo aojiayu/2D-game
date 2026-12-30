@@ -3,30 +3,37 @@
   const {World,STEP,MAX_REVIVES,levels} = Game;
   const $ = id => document.getElementById(id);
   const storageKey = "star-isles.v1";
-  const best = Array(levels.length).fill(null);
-  let sound = true, easySave = null;
+  let mode="easy";
+  const modeName=()=>mode==="easy"?"简单模式":"复杂模式";
+  let data;
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey));
-    sound = data?.sound !== false;
-    easySave = data?.easySave ?? null;
-    for(let i=0;i<best.length;i++){
-      const score=data?.best?.[i];
-      if(!Number.isFinite(score) || score<=0)break;
-      best[i]=score;
-    }
+    data = JSON.parse(localStorage.getItem(storageKey));
   } catch {}
+  let sound = data?.sound !== false, easySave = data?.easySave ?? null;
+  function readScores(times){
+    const scores=Array(levels.length).fill(null);
+    for(let i=0;i<levels.length;i++){
+      const score=times?.[i];
+      if(!Number.isFinite(score) || score<=0)break;
+      scores[i]=score;
+    }
+    return scores;
+  }
+  const records={easy:readScores(data?.best),hard:readScores(data?.hardBest)};
   const save = () => {
-    try { localStorage.setItem(storageKey, JSON.stringify({best,sound,easySave})); } catch {}
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({best:records.easy,hardBest:records.hard,sound,easySave}));
+    } catch {}
   };
   const pad = n => String(n).padStart(2,"0");
   const clock = time => pad(Math.floor(time/60))+":"+pad(Math.floor(time%60));
   const record = time => clock(time)+"."+pad(Math.floor(time*100)%100);
   // A level opens only after every preceding level has a completion time.
-  function unlocked(){
-    const firstUnbeaten=best.indexOf(null);
+  function unlocked(scores=records[mode]){
+    const firstUnbeaten=scores.indexOf(null);
     return firstUnbeaten<0 ? levels.length-1 : firstUnbeaten;
   }
-  const canPlay = i => Number.isInteger(i) && i>=0 && i<=unlocked();
+  const canPlay = (i,key=mode) => Number.isInteger(i) && i>=0 && i<=unlocked(records[key]);
   let ctx;
   function tone(hz,end,len,type="sine") {
     if(!sound || !window.AudioContext)return;
@@ -57,17 +64,53 @@
   }
   let statusTime=0;
   function saveRun(){
+    if(mode!=="easy")return;
     easySave=world.snapshot();
     save();
   }
+  function setPicker(open){
+    $("modes").hidden=!open;
+    for(const element of [$("stage"),$("select"),document.querySelector("footer")])element.hidden=open;
+    const label=open?"返回游戏":"切换模式";
+    $("switchMode").hidden=!world && open;
+    $("switchMode").querySelector("span").textContent=label;
+    $("switchMode").setAttribute("aria-label",label);
+    $("switchMode").title=label;
+    document.activeElement.blur();
+  }
+  function showModes(){
+    clearInput();
+    if(world?.started && !world.won && !world.failed)saveRun();
+    setPicker(true);
+    for(const key of Object.keys(records)){
+      const scores=records[key];
+      const resume=key==="easy" && canPlay(easySave?.index,key);
+      const i=resume?easySave.index:unlocked(scores);
+      const label=resume?"继续":scores[i]?"重玩":"进入";
+      $(key).querySelector("b span").textContent=label+"第 "+pad(i+1)+" 关 · "+levels[i].name;
+    }
+  }
+  function closeModes(){
+    setPicker(false);
+    if(menu)$("choices").querySelector(".primary,.current")?.focus({preventScroll:true});
+  }
+  function chooseMode(key){
+    mode=key;
+    setPicker(false);
+    if(mode==="easy" && canPlay(easySave?.index))start(easySave.index,easySave);
+    else start(unlocked());
+  }
+  $("easy").onclick=()=>chooseMode("easy");
+  $("hard").onclick=()=>chooseMode("hard");
+  $("switchMode").onclick=()=>$("modes").hidden?showModes():closeModes();
   function start(i,resume=null){
     if(!canPlay(i))return;
     clearInput();
     menu=previous="";
     $("overlay").hidden=true;
     particles=[];
-    world=new World(i,effect,resume);
-    if(!resume && easySave){
+    world=new World(i,effect,resume,mode);
+    if(mode==="easy" && !resume && easySave){
       easySave=null;
       save();
     }
@@ -78,7 +121,9 @@
     $("notice").textContent="";
     toast=0;
     timer.textContent=clock(world.time);
-    $("mode").textContent="简单模式";
+    $("mode").textContent=modeName();
+    $("stage").dataset.mode=mode;
+    $("mode").parentElement.title=mode==="easy"?"简单模式 · 每次落地自动存档":"复杂模式 · 失误后回起始岛重新集星";
     statusTime=0;
     if(resume && world.time>0)checkpointStatus("已读档");
     updateStars();
@@ -110,7 +155,8 @@
       saveRun();
       checkpointStatus("已存档");
     } else if(type==="restore"){
-      checkpointStatus("已复活");
+      if(mode==="easy")checkpointStatus("已复活");
+      else notify("回到起始岛，重新收集三颗星");
       if(!world.hearts)notify("最后一次复活，下次失误需重试本关");
       burst(pos,"#7affdc",12,34);
     } else if(type==="star"){
@@ -121,20 +167,24 @@
       if(world.collected===3)notify("星门已开启！");
     } else if(type==="die"){
       clearInput();
+      $("notice").textContent="";
+      toast=0;
       updateHearts();
+      updateStars();
       saveRun();
       tone(265,51,.36,"triangle");
       burst(pos,"#ffa78a",24,67);
     } else if(type==="fail"){
-      easySave=null;
+      if(mode==="easy")easySave=null;
       save();
       tone(330,42,.8,"triangle");
       show("fail");
     } else if(type==="win"){
       tone(550,2210,.6);
       const i=world.index;
+      const best=records[mode];
       best[i]=Math.min(best[i]||Infinity,world.time);
-      easySave=null;
+      if(mode==="easy")easySave=null;
       save();
       show("win");
     } else {
@@ -151,6 +201,7 @@
     return el;
   }
   function show(kind) {
+    const best=records[mode];
     clearInput();
     previous=menu;menu=kind;
     $("overlay").hidden=false;
@@ -158,9 +209,9 @@
     $("choices").replaceChildren();
     $("choices").className="";
     const i=world.index;
-    $("tag").textContent="LEVEL "+pad(i+1)+" / "+pad(levels.length);
+    $("tag").textContent=modeName()+" · "+pad(i+1)+" / "+pad(levels.length);
     if(kind==="map") {
-      $("tag").textContent=best[0]?"通关后解锁下一关":"请先通关第 1 关";
+      $("tag").textContent=modeName()+(best[0]?" · 通关后解锁下一关":" · 请先通关第 1 关");
       $("title").textContent="选择关卡";
       $("choices").className="map";
       levels.forEach((level,n)=>{
@@ -173,11 +224,12 @@
     } else if(kind==="pause"){
       $("title").textContent="游戏暂停";
       const rule=document.createElement("p");
-      rule.textContent="台阶存档 · 剩余 "+world.hearts+" 次复活机会";
+      rule.textContent=(mode==="easy"?"台阶存档":"失误回起始岛")+" · 剩余 "+world.hearts+" 次复活机会";
       $("choices").append(rule);
       choice("继续游戏",dismiss,"primary");
       choice("重新开始",()=>start(i));
       choice("选择关卡",()=>show("map"));
+      choice("切换模式",showModes);
     } else if(kind==="fail"){
       $("title").textContent="挑战失败";
       const line=document.createElement("p");
@@ -203,6 +255,7 @@
     if(menu==="win" || menu==="fail")return;
     if(menu==="map" && previous)return show(previous);
     menu=previous="";
+    document.activeElement.blur();
     $("overlay").hidden=true;
     clearInput();
   }
@@ -241,13 +294,21 @@
   });
   const left=["KeyA","ArrowLeft"],right=["KeyD","ArrowRight"],up=["KeyW","Space","ArrowUp"];
   function press(code){
-    if(menu)return;
+    if(menu || !$("modes").hidden)return;
     if(code==="KeyR")return start(world.index);
     if(up.includes(code))jump=true;
     held.add(code);
   }
   window.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(!$("modes").hidden){
+      if(e.code==="Escape" && world)closeModes();
+      if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.code)){
+        e.preventDefault();
+        $(e.code==="ArrowLeft"||e.code==="ArrowUp"?"easy":"hard").focus();
+      }
+      return;
+    }
     if(e.code==="Escape"||e.code==="KeyP"){
       if(!e.repeat)pause();
       return;
@@ -289,16 +350,16 @@
   }
   window.addEventListener("blur",()=>{
     clearInput();
-    if(world.started && !menu)show("pause");
+    if(world?.started && !menu && $("modes").hidden)show("pause");
   });
   window.addEventListener("pagehide",()=>{
-    if(world.started && !world.won && !world.failed)saveRun();
+    if(world?.started && !world.won && !world.failed)saveRun();
   });
   let last=performance.now(),remainder=0;
   function frame(now) {
     const dt=Math.min(.1,(now-last)/1000);
     last=now;
-    if(!menu){
+    if(!menu && $("modes").hidden){
       animate+=dt;
       remainder+=dt;
       const down=k=>held.has(k);
@@ -309,7 +370,7 @@
         remainder-=STEP;
       }
       if(toast>0 && (toast-=dt)<=0)$("notice").textContent="";
-      if(statusTime>0 && (statusTime-=dt)<=0)$("mode").textContent="简单模式";
+      if(statusTime>0 && (statusTime-=dt)<=0)$("mode").textContent=modeName();
       if(world.started && world.collected<3 && Math.abs(world.p.x-world.goal.x)<13 &&
         Math.abs(world.p.y-world.goal.y)<18 && toast<=0)notify("还差 "+(3-world.collected)+" 颗星星");
       if(timer.textContent!==clock(world.time))timer.textContent=clock(world.time);
@@ -321,8 +382,6 @@
     }
     requestAnimationFrame(frame);
   }
-  if(canPlay(easySave?.index)){
-    start(easySave.index,easySave);
-  } else start(unlocked());
+  showModes();
   requestAnimationFrame(frame);
 })();

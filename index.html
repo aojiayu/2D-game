@@ -13,6 +13,8 @@
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
     <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></symbol>
+    <symbol id="switch" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></symbol>
+    <symbol id="play" viewBox="0 0 16 16"><path stroke="none" fill="currentColor" d="M4 2v12l10-6z"/></symbol>
     <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
@@ -34,12 +36,32 @@
         <h1>星屿逃亡</h1><span lang="en">STAR ISLES</span>
       </div>
       <nav aria-label="游戏菜单">
-        <button id="select" aria-label="选择关卡"><svg><use href="#grid"/></svg><span>选择关卡</span></button>
+        <button id="switchMode" hidden aria-label="切换模式"><svg><use href="#switch"/></svg><span>切换模式</span></button>
+        <button id="select" hidden aria-label="选择关卡"><svg><use href="#grid"/></svg><span>选择关卡</span></button>
         <button id="audio" aria-label="关闭音效" title="关闭音效"><svg><use href="#sound"/></svg></button>
         <button id="full" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
       </nav>
     </header>
-    <section id="stage" aria-label="游戏画面">
+    <section id="modes" aria-labelledby="modeTitle">
+      <canvas id="night" width="480" height="248" aria-hidden="true"></canvas>
+      <h2 id="modeTitle">选择游戏模式</h2>
+      <div id="cards">
+        <button id="easy">
+          <canvas width="216" height="96" aria-hidden="true"></canvas>
+          <strong>简单模式</strong>
+          <span>落地自动存档，失误后在上个台阶复活</span>
+          <b><svg><use href="#play"/></svg><span></span></b>
+        </button>
+        <button id="hard">
+          <canvas width="216" height="96" aria-hidden="true"></canvas>
+          <strong>复杂模式</strong>
+          <span>双倍岛屿和路程，不存档，失误回起始岛</span>
+          <b><svg><use href="#play"/></svg><span></span></b>
+        </button>
+      </div>
+      <p id="modeNote"><svg><use href="#heart"/></svg>每关可复活 3 次<span>·</span>两种模式独立解锁</p>
+    </section>
+    <section id="stage" aria-label="游戏画面" hidden>
       <canvas id="view" width="480" height="248" aria-label="用方向键移动戴红领巾的小猴子，按空格跳跃，集齐星星后进入星门。简单模式下落地自动存档。"></canvas>
       <div class="hud">
         <div class="level"><b id="num"></b><span id="name"></span>
@@ -70,7 +92,7 @@
         </div>
       </div>
     </section>
-    <footer>
+    <footer hidden>
       <div class="keys">
         <div><kbd>←</kbd><kbd>→</kbd> 移动</div>
         <div><kbd>Space</kbd> 跳跃 / 二段跳</div>

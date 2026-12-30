@@ -17,9 +17,31 @@ button{justify-content:center;gap:9px;min-width:42px;height:42px;border:1px soli
 button:enabled:hover{background:#38365d}
 button:active,.pressed{transform:translateY(2px);background:#484572}
 button:focus-visible{outline:2px solid #9af5ed;outline-offset:3px}
-#select{padding:0 16px}
-#select svg{width:17px}
-#stage{position:relative;isolation:isolate;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px #8985da70,0 16px 44px #0405138c;background:#1d1e52;container-type:inline-size}
+#select,#switchMode{padding:0 16px}
+#select svg,#switchMode svg{width:17px}
+#stage,#modes{position:relative;isolation:isolate;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px #8985da70,0 16px 44px #0405138c;background:#1d1e52;container-type:inline-size}
+#modes{aspect-ratio:480/248;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#night{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#modeTitle{font-size:3cqw;margin:0 0 2.45cqw;letter-spacing:.09em;line-height:1.3;text-shadow:0 .09em #6357ad}
+#cards{display:grid;grid-template-columns:repeat(2,36cqw);gap:3cqw}
+#cards button{
+  --accent:#7bf0d5;--rim:#549b9f;--base:#182b40;
+  flex-direction:column;gap:0;height:auto;padding:0 0 1.8cqw;
+  background:linear-gradient(var(--base) 50%,#12152f);border:1px solid var(--rim);
+  border-radius:1.5cqw;overflow:hidden;box-shadow:0 .55cqw 1.5cqw #05052066;
+  font-size:1.42cqw;letter-spacing:0;font-weight:400;color:#e1e4fa;
+  transition:transform .2s,border-color .2s,box-shadow .2s;
+}
+#cards #hard{--accent:#ffb385;--rim:#bd7776;--base:#37213b}
+#cards button:is(:hover,:focus-visible){transform:translateY(-.45cqw);border-color:var(--accent);box-shadow:0 .45cqw 1.5cqw #08082377,0 0 1.2cqw var(--rim);outline-color:var(--accent)}
+#cards button:active{transform:translateY(.15cqw)}
+#cards canvas{width:100%;height:auto;border-bottom:1px solid #ffffff1f}
+#cards strong{font-size:2.3cqw;line-height:1.4;letter-spacing:.08em;color:var(--accent);margin:1.15cqw 0 .45cqw}
+#cards b{background:var(--accent);color:#15172c;font-size:1.55cqw;display:flex;align-items:center;justify-content:center;gap:.6em;line-height:2.55;width:86%;border-radius:.7cqw;margin-top:1.6cqw;box-shadow:0 .25cqw #05062277}
+#cards svg,#modeNote svg{height:1em;width:1em}
+#modeNote{display:flex;align-items:center;gap:.65em;font-size:1.4cqw;margin:2.2cqw 0 0;color:#eeeaff;text-shadow:0 1px 3px #151336}
+#modeNote svg{fill:#ff5b72}
+#stage[data-mode="hard"] .mode{color:#ffb385}
 #view{width:100%;height:auto}
 .hud{position:absolute;inset:3.6% 2% auto;pointer-events:none;font-size:clamp(12px,1.45cqw,17px)}
 .hud>div:not(.timing),.timer,#hold{border-radius:.7em;background:#0d0f2cbd;border:1px solid #ebeaff30;box-shadow:0 2px 0 #0c0b2530;height:2.56em}
@@ -107,15 +129,29 @@ h2{margin:.25em 0 .7em;font-size:1.7em;letter-spacing:.05em}
   #stage{border-radius:12px}
   nav{gap:6px}
   nav button{min-width:35px;height:35px;padding:0}
-  #select{padding:0 8px}
-  #select span{display:none}
+  #select,#switchMode{padding:0 8px}
+  #select span,#switchMode span{display:none}
   .brand{gap:6px}
   #logo{width:34px}
   .hud{font-size:clamp(9px,2.1cqw,13px)}
-  #panel{font-size:2.4cqw;padding:1.25em 2em}
+  #panel{font-size:2.25cqw;padding:1.1em 2em}
   #choices.map button{font-size:1em}
   #game:fullscreen,.wide{width:100%}
   :is(:fullscreen,.wide)>*{width:min(98vw,calc((100dvh - 142px)*1.935))}
+}
+@media(min-width:360px) and (orientation:portrait){
+  #switchMode span{display:inline}
+}
+@media(max-width:600px) and (orientation:portrait){
+  #modes{aspect-ratio:auto;padding:5vw 0}
+  #modeTitle{font-size:5.7cqw;margin-bottom:4cqw}
+  #cards{grid-template-columns:78cqw;gap:4cqw}
+  #cards button{font-size:3.3cqw;border-radius:3cqw;padding-bottom:3.5cqw}
+  #cards canvas{height:26cqw;object-fit:cover;object-position:bottom}
+  #cards strong{font-size:5cqw;margin:2cqw 0 1cqw}
+  #cards b{font-size:3.8cqw;margin-top:3cqw;border-radius:1.6cqw}
+  #modeNote{font-size:3.4cqw;margin-top:4cqw}
+  #night{object-fit:cover}
 }
 @media(max-height:540px) and (orientation:landscape){
   #game,#game:fullscreen,.wide{width:min(100vw,193.54dvh);margin:auto}
@@ -123,10 +159,12 @@ h2{margin:.25em 0 .7em;font-size:1.7em;letter-spacing:.05em}
   #game .brand,.keys,.tip{display:none}
   #game footer{position:absolute;bottom:2%;right:1%;width:60%;margin:0}
   #game:has(#overlay:not([hidden])) footer{visibility:hidden}
-  #game #stage{width:100%}
+  #game #stage,#game #modes{width:100%}
   #game{position:relative}
   nav button,#touch button{height:35px;opacity:.83}
-  #select span{display:none}
-  #select{padding:0}
+  #select span,#switchMode span{display:none}
+  #select,#switchMode{padding:0}
   #notice{bottom:19%}
+  #game nav{gap:min(1vw,8px)}
+  #game nav button{min-width:min(8.2vw,35px)}
 }

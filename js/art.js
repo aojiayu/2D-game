@@ -123,7 +123,7 @@
       if(int(6)===0)rect(x+j,y+2+int(3),int(13),1,edge);
     }
   }
-  let sky, tiles, twinkles;
+  let sky, tiles, twinkles, forest;
   function background(index) {
     seed=891;
     const colors=themes[index],sx=index%2?297:152,sy=99;
@@ -264,7 +264,10 @@
   }
   function prepare(world){
     sky=layer(W,H,()=>background(world.index));
-    tiles=world.platforms.map(({x,w},i)=>layer(w,200,()=>island(w,i===0||x+w===W)));
+    tiles=world.platforms.map(({x,w},i)=>layer(w,200,()=>island(w,i===0||x+w===world.width)));
+    forest=world.width>W ? layer(world.width,H,()=>{
+      for(let x=0;x<world.width;x+=4)pine(x,H+5,15+int(38),"#111331","#292652");
+    }) : null;
   }
   const monkey=[
     "........oo...........",
@@ -373,6 +376,62 @@
     for(let i=0;i<3;i++)rect(i,-13+i,2,6-2*i,"#fff1ae");
     c.restore();
   }
+  function obstacles(w,t){
+    for(const a of w.spikes){
+      for(let i=0;i<a.w;i++){
+        const h=round(9-abs((i%8)-4)*2);
+        rect(a.x+i,a.y-h,1,h,"#f84255");
+        rect(a.x+i,a.y-h,1,2,"#ffede1");
+      }
+    }
+    for(const a of w.fire){
+      light(a.x,a.y,17,"#ff4c2adb");
+      circle(a.x,a.y,7,"#a81743");
+      circle(a.x,a.y,6,"#ff4b31");
+      circle(a.x,a.y,4,"#ffb634");
+      circle(a.x,a.y,2,"#fffad8");
+      for(let j=0;j<7;j++)rect(a.x+sin(t*7+j*4)*5,a.y-6-(t*30+j*5)%11,2,2,"#ff7438");
+    }
+  }
+  // Draw the two cover scenes once, before preparing the playable level.
+  function covers(){
+    c=document.getElementById("night").getContext("2d");
+    const g=c.createLinearGradient(0,0,0,H);
+    ["#0e1031","#27215c","#6954a2","#bc79ab"].forEach((color,i)=>g.addColorStop(i/3,color));
+    rect(0,0,W,H,g);
+    for(let i=0;i<430;i++)rect(int(W),int(205),1,1,choose(["#cdc1ff66","#fceeffaa","#abaeff44"]));
+    for(const x of [32,78,127,181,299,353,402,448]){
+      const near=x===181||x===299;
+      sparkle(x,near?28:int(86)+7,near?3:2,near?"#ffda83":"#d8bdff");
+    }
+    for(const [x,y] of [[56,35],[422,19]]){
+      for(let j=0;j<25;j++)rect(x+j,y-j*.48,2,1,"rgba(214,204,255,"+(.8-j*.032)+")");
+    }
+    for(let i=0;i<3;i++){
+      const col=["#463776","#282253","#121332"][i];
+      for(let x=0;x<W;x++){
+        const y=round(153+38*i+sin(x*.036+i*2)*17+sin(x*.074)*6+int(4));
+        rect(x,y,1,H-y,col);
+        if(!int(6))pine(x,y+6,12+int(26),col);
+      }
+    }
+    for(const x of [3,21,39,444,462,478])pine(x,251,79+int(60),"#11102c","#342c59");
+    for(const hard of [false,true]){
+      c=document.querySelector(hard?"#hard canvas":"#easy canvas").getContext("2d");
+      const scene=layer(W,H,()=>background(hard?4:3));
+      c.drawImage(scene,hard?-27:-178,-55);
+      c.drawImage(layer(78,80,()=>island(78,true)),0,66);
+      c.drawImage(layer(59,80,()=>island(59,false)),139,51);
+      if(hard)obstacles({spikes:[{x:51,y:76,w:24}],fire:[{x:105,y:69}]},.42);
+      player({x:hard?75:43,y:hard?49:76,dir:1,vx:0,ground:hard?-1:0},.2,false);
+      light(168,41,19,"#ffb924dd");
+      sprite(starRows,gold,161,34);
+      sparkle(158,35,2,"#fffcbc");
+      sparkle(177,45,1,"#fffcbc");
+    }
+    c=screen;
+  }
+  covers();
   function paint(w,t,particles){
     c.drawImage(sky,0,0);
     for(const [x,y,r] of twinkles){
@@ -389,26 +448,17 @@
       }
       c.globalAlpha=1;
     }
+    const camera=round(Math.max(0,Math.min(w.width-W,w.p.x-W/2)));
+    if(forest)c.drawImage(forest,-round(camera*.45),0);
+    c.save();
+    c.translate(-camera,0);
     w.platforms.forEach((a,i)=>{
       c.drawImage(tiles[i],round(a.x),round(a.y)-10);
     });
     if(w.index===0)sign(76,w.platforms[0].y);
-    if(w.index===5||w.index===7)sign(w.platforms[4].x+w.platforms[4].w-11,w.platforms[4].y,-1);
-    for(const a of w.spikes){
-      for(let i=0;i<a.w;i++){
-        const h=round(9-abs((i%8)-4)*2);
-        rect(a.x+i,a.y-h,1,h,"#f84255");
-        rect(a.x+i,a.y-h,1,2,"#ffede1");
-      }
-    }
-    for(const a of w.fire){
-      light(a.x,a.y,17,"#ff4c2adb");
-      circle(a.x,a.y,7,"#a81743");
-      circle(a.x,a.y,6,"#ff4b31");
-      circle(a.x,a.y,4,"#ffb634");
-      circle(a.x,a.y,2,"#fffad8");
-      for(let j=0;j<7;j++)rect(a.x+sin(t*7+j*4)*5,a.y-6-(t*30+j*5)%11,2,2,"#ff7438");
-    }
+    const turn=w.platforms[w.level.turn];
+    if(turn)sign(turn.x+turn.w-11,turn.y,-1);
+    obstacles(w,t);
     gate(w.goal.x,w.goal.y,t,w.collected===3);
     for(const star of w.stars){
       if(star.got)continue;
@@ -423,7 +473,7 @@
       c.globalAlpha=Math.min(1,a.life*4);
       rect(a.x,a.y,a.size,a.size,a.color);
     }
-    c.globalAlpha=1;
+    c.restore();
   }
   window.Art={paint,prepare};
 })();
