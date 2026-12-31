@@ -14,9 +14,13 @@ const routes = [
   [[59,1,1],[110,1,1],[74,1,1],[43,1,1],[96,1,1],[43,1,1],[88,1,1],[43,-1,1],[94,-1,1],[59,-1,1],[132,-1,1],[77,-1,1],[98,-1,1]]
 ];
 
+function seeded(seed){
+  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+}
+const routeSeeds=[1,4,33,33,3,7,70,3];
 const longRoutes = [
   // Land on island 2 at 0.925 s and jump again at 1.425 s.
-  [[50,1,0],[65,1,1],[55,0,0],[32,1,1],[102,1,1],[123,1,1],[43,1,1],[79,1,1],[195,0,0],[14,1,0],[59,1,1],[71,1,1],[52,0,0],[43,1,1],[72,1,1],[24,0,0],[43,1,1],[62,1,1],[2,0,0],[91,1,1],[23,0,0],[43,1,1],[45,1,1],[26,0,0]],
+  [[50,1,0],[65,1,1],[55,0,0],[32,1,1],[102,1,1],[109,1,1],[43,1,1],[82,1,1],[150,0,0],[30,1,0],[59,1,1],[66,1,1],[57,0,0],[43,1,1],[72,1,1],[74,0,0],[30,1,0],[59,1,1],[14,1,1],[65,0,0],[92,1,1],[22,0,0],[43,1,1],[45,1,1],[26,0,0]],
   [[59,1,1],[112,1,1],[68,1,1],[88,1,1],[67,1,1],[111,1,1],[43,1,1],[88,1,1],[43,1,1],[74,1,1],[16,0,0],[108,1,1],[9,0,0],[84,1,1],[43,1,1],[63,1,1]],
   [[43,1,1],[77,1,1],[2,0,0],[43,1,1],[55,1,1],[25,0,0],[89,1,1],[24,0,0],[43,1,1],[49,1,1],[29,0,0],[43,1,1],[73,1,1],[11,0,0],[86,1,1],[28,0,0],[68,1,1],[46,0,0],[43,1,1],[70,1,1],[10,0,0],[43,1,1],[52,1,1],[27,0,0],[78,1,1],[31,0,0],[43,1,1],[39,1,1]],
   [[68,1,1],[87,1,1],[100,1,1],[102,1,1],[43,1,1],[71,1,1],[133,1,1],[43,1,1],[83,1,1],[102,1,1],[103,1,1],[43,1,1],[64,1,1]],
@@ -44,7 +48,7 @@ test("复杂模式每关岛屿数和水平路线长度翻倍，包括折返路�
 
 for (const [index,level] of levels.entries()) {
   for (const mode of ["easy","hard"]) test(mode+" 无伤通关 " + level.name, () => {
-    const world = new World(index,undefined,null,mode);
+    const world = new World(index,undefined,null,mode,{random:seeded(routeSeeds[index]*7919)});
     const input=mode==="hard"?longRoutes[index]:routes[index];
     for(const [ticks,axis,jump] of input) {
       for(let tick=0; tick<ticks; tick++)world.step(axis, tick===0 && jump);
@@ -164,7 +168,7 @@ test("每座移动岛从前一座安全落地起运动，包含折返路线，�
       const w0=new World(index,undefined,null,mode);
       w0.level.land.forEach(([x,y,,motion],i)=>{
         if(!motion)return;
-        const w=new World(index,undefined,null,mode);
+        const w=new World(index,undefined,null,mode,{random:()=>0});
         w.step(0,true);
         waitTicks(w,69);
         const position=()=>[w.platforms[i].x,w.platforms[i].y];
@@ -174,7 +178,7 @@ test("每座移动岛从前一座安全落地起运动，包含折返路线，�
         }
         assert.deepEqual(position(),[x,y]);
         const prev=w.platforms[i-1];
-        const dx=Math.floor(prev.w/2);
+        const dx=prev.gap ? 10 : Math.floor(prev.w/2);
         land(w,i-1,dx);
         assert.equal(w.p.ground,i-1,mode+" "+index+" island "+i);
         assert.deepEqual(position(),[x,y]);
@@ -211,7 +215,7 @@ test("触刺不触发下一座岛，读档保留已经触发的运动和未触�
 
 test("复杂第一关第三、四岛加速，第七岛升降，角色与星星同步",()=>{
   for(const [i,period] of [[2,2],[3,2.4],[6,3.6]]){
-    const w=new World(0,undefined,null,"hard");
+    const w=new World(0,undefined,null,"hard",{random:()=>0});
     assert.equal(w.level.land[i][3][2],period);
     land(w,i-1,20);
     land(w,i,15);
@@ -239,7 +243,7 @@ test("复杂模式只有一条命，首次坠落立即失败，重试从本关�
     const easy=new World(index);
     land(easy,1,20);
     const events=[];
-    const world=new World(index,type=>events.push(type),easy.snapshot(),"hard");
+    const world=new World(index,type=>events.push(type),easy.snapshot(),"hard",{random:()=>0});
     assert.equal(world.p.ground,0);
     assert.equal(world.time,0);
     assert.equal(world.collected,0);
@@ -474,4 +478,79 @@ test("全部台阶的边缘都能生成安全存档，复活后静止一个机�
       }
     }
   }
+});
+
+test("八关随机陷阱覆盖三种类型，重试换布局，避开固定危险岛",()=>{
+  const kinds=w=>w.traps.map(t=>t?.kind);
+  for(const index of levels.keys()){
+    assert.deepEqual(new World(index).traps,[]);
+    for(let seed=1;seed<=100;seed++){
+      const w=new World(index,undefined,null,"hard",{random:seeded(seed*7919)});
+      const retry=new World(index,undefined,null,"hard",{random:seeded(seed*7919),previous:w.traps});
+      assert.notDeepEqual(kinds(w),kinds(retry));
+      assert.equal(w.traps.filter(Boolean).length,[3,3,4,4,5,6,6,8][index]);
+      assert.deepEqual(new Set(kinds(w).filter(Boolean)),new Set(["split","spike","vanish"]));
+      w.traps.forEach((trap,i)=>{
+        if(!trap)return;
+        assert.ok(i>0 && i<w.platforms.length-1);
+        assert.ok(!w.level.blink?.[i] && !w.level.blink?.[i-1]);
+        assert.ok(!w.level.spikes?.some(([j])=>j===i));
+        if(trap.kind==="vanish")assert.ok(trap.duration>=120 && trap.duration<=240);
+      });
+    }
+  }
+});
+
+test("裂缝中间可掉落，两侧可站立，2 秒后合拢",()=>{
+  for(const dx of [8,28,48]){
+    const w=new World(0,undefined,null,"hard",{random:()=>0});
+    assert.equal(w.platforms[3].gap,undefined);
+    land(w,2,30);
+    waitTicks(w,30);
+    assert.equal(w.platforms[3].gap,9);
+    land(w,3,dx);
+    assert.equal(w.p.ground,dx===28?-1:3);
+    if(dx!==28){
+      waitTicks(w,209);
+      assert.equal(w.platforms[3].gap,0);
+      assert.equal(w.p.ground,3);
+    }
+  }
+});
+
+test("单刺随前岛落地激活，2 秒往返并能击中角色，4 秒后收回",()=>{
+  const w=new World(0,undefined,null,"hard",{random:()=>0});
+  land(w,6,15);
+  waitTicks(w,120);
+  const a=w.platforms[7];
+  assert.equal(w.spikes.at(-1).w,SPIKE_WIDTH);
+  assert.equal(a.spike,a.w-6-SPIKE_WIDTH);
+  waitTicks(w,120);
+  assert.equal(w.platforms[7].spike,6);
+  waitTicks(w,241);
+  assert.equal(w.platforms[7].spike,undefined);
+  const hit=new World(0,undefined,null,"hard",{random:()=>0});
+  land(hit,6,15);
+  land(hit,7,10);
+  assert.equal(hit.failed,true);
+  assert.equal(hit.platformTicks[8],null);
+});
+
+test("随机消失同步隐藏星星，重现后再次落地不会重复触发",()=>{
+  const w=new World(0,undefined,null,"hard",{random:seeded(7919)});
+  land(w,6,15);
+  waitTicks(w,1);
+  assert.equal(w.platforms[7].hidden,true);
+  assert.equal(w.stars[2].hidden,true);
+  land(w,7,24);
+  assert.equal(w.p.ground,-1);
+  assert.equal(w.collected,0);
+  land(w,6,15);
+  waitTicks(w,w.traps[7].duration-3);
+  assert.equal(w.platforms[7].hidden,true);
+  land(w,7,24);
+  assert.equal(w.collected,1);
+  land(w,6,15);
+  waitTicks(w,1);
+  assert.equal(w.stars[2].hidden,false);
 });

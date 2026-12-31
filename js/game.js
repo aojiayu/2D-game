@@ -118,6 +118,7 @@
   $("easy").onclick=()=>chooseMode("easy");
   $("hard").onclick=()=>chooseMode("hard");
   $("switchMode").onclick=()=>$("modes").hidden?showModes():closeModes();
+  const lastTraps=[];
   function start(i,resume=null){
     if(!canPlay(i))return;
     clearInput();
@@ -126,7 +127,8 @@
     menu=previous="";
     $("overlay").hidden=true;
     particles=[];
-    world=new World(i,effect,resume,mode);
+    world=new World(i,effect,resume,mode,{previous:lastTraps[i]});
+    if(mode==="hard")lastTraps[i]=world.traps;
     if(mode==="easy" && !resume && easySave){
       easySave=null;
       save();

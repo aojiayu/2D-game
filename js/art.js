@@ -455,12 +455,17 @@
     w.platforms.forEach((a,i)=>{
       if(a.hidden)return;
       if(a.fading)c.globalAlpha=.68+.25*cos(w.time*Math.PI*4);
-      c.drawImage(tiles[i],round(a.x),round(a.y)-10);
+      const tile=tiles[i], x=round(a.x), y=round(a.y)-10;
+      if(a.gap){
+        const left=Math.floor(a.w/2)-a.gap, right=left+2*a.gap;
+        c.drawImage(tile,a.gap,0,left,tile.height,x,y,left,tile.height);
+        c.drawImage(tile,right-a.gap,0,a.w-right,tile.height,x+right,y,a.w-right,tile.height);
+      }else c.drawImage(tile,x,y);
       c.globalAlpha=1;
     });
     if(w.index===0 && !w.platforms[0].hidden)sign(76,w.platforms[0].y);
     const turn=w.platforms[w.level.turn];
-    if(turn)sign(turn.x+turn.w-11,turn.y,-1);
+    if(turn && !turn.hidden)sign(turn.x+turn.w-11,turn.y,-1);
     obstacles(w,t);
     if(w.gateVisible)gate(w.goal.x,w.goal.y,t,w.collected===3);
     for(const star of w.stars){

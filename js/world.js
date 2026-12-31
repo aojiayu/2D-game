@@ -114,11 +114,33 @@
     const phase = Math.sin(t * 2 * Math.PI / period);
     return {x:x+dx*phase, y:y+dy*phase, w};
   }
+  function rollTraps(level,index,random,previous) {
+    const count=[3,3,4,4,5,6,6,8][index];
+    const sites=level.land.map((_,i)=>i).filter(i=>
+      i>0 && i<level.land.length-1 && !level.blink?.[i] && !level.blink?.[i-1] &&
+      !level.spikes?.some(([j])=>j===i));
+    const kinds=["split","spike","vanish"];
+    while(kinds.length<count)kinds.push(kinds[Math.floor(random()*3)]);
+    const traps=level.land.map(()=>null);
+    for(const kind of kinds){
+      const [i]=sites.splice(Math.floor(random()*sites.length),1);
+      traps[i]={kind, duration:kind==="vanish" ? 120+Math.floor(random()*121) :
+        Math.round((kind==="split" ? 2 : 4)/STEP)};
+    }
+    // Even identical random draws must change the layout on retry.
+    if(previous && traps.every((t,i)=>t?.kind===previous[i]?.kind)){
+      const a=traps.findIndex(t=>t?.kind==="split");
+      const b=traps.findIndex(t=>t?.kind==="spike");
+      [traps[a],traps[b]]=[traps[b],traps[a]];
+    }
+    return traps;
+  }
   class World {
-    constructor(index = 0, event = () => {}, saved = null, mode = "easy") {
+    constructor(index = 0, event = () => {}, saved = null, mode = "easy", options = {}) {
       this.index = index;
       this.mode = mode;
       this.level = (mode==="hard"?hardLevels:levels)[index];
+      this.traps=mode==="hard" ? rollTraps(this.level,index,options.random ?? Math.random,options.previous) : [];
       this.width = Math.max(W,...this.level.land.map(([x,,width])=>x+width));
       this.event = event;
       this.time = this.deaths = this.collected = 0;
@@ -162,6 +184,17 @@
         platform.hidden=phase>=hideAt;
         platform.fading=!platform.hidden && phase>=hideAt-.75/STEP;
       }
+      const trap=this.traps[i];
+      if(trap && ticks>0 && ticks<=trap.duration){
+        if(trap.kind==="vanish")platform.hidden=true;
+        if(trap.kind==="split"){
+          platform.gap=Math.round(9*Math.min(1,ticks/18,(trap.duration-ticks)/18));
+        }
+        if(trap.kind==="spike"){
+          const travel=platform.w-SPIKE_WIDTH-12;
+          platform.spike=6+travel*(1-Math.cos(ticks*STEP*Math.PI))/2;
+        }
+      }
       return platform;
     }
     hazards() {
@@ -170,6 +203,9 @@
         const a = this.platforms[i];
         return {x:a.x+dx,y:a.y,w:count*SPIKE_WIDTH};
       });
+      for(const a of this.platforms){
+        if(a.spike!==undefined)this.spikes.push({x:a.x+a.spike,y:a.y,w:SPIKE_WIDTH});
+      }
       for (const star of this.stars) {
         const a = this.platforms[star.i];
         star.hidden=!!a.hidden;
@@ -271,6 +307,7 @@
       if (p.vy >= 0) {
         for (const [i,a] of this.platforms.entries()) {
           if(a.hidden)continue;
+          if(a.gap && Math.abs(p.x-a.x-Math.floor(a.w/2))+4<=a.gap)continue;
           if (p.x+4>a.x && p.x-4<a.x+a.w && prev<=a.y+.6 && p.y>=a.y) {
             if (p.vy>75) this.event("land",p);
             p.y = a.y;
